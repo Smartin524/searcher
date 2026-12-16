@@ -33,6 +33,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .search-home {
+  position: relative;
   width: min(100%, 560px);
   display: grid;
   gap: 18px;
@@ -134,4 +135,33 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .google-green { color: #5bd48c; }
   .bilibili { color: #ff91b6; }
   .xiaohongshu { color: #ff8296; }
+}
+
+#connection-warning {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+#connection-warning::before {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e59322;
+  box-shadow: 0 0 0 4px #e5932226;
+}
+#connection-warning:hover::before { transform: scale(1.2); }
+
+@media (max-height: 510px) {
+  body:has(#connection-warning:not([hidden])) { padding-top: 104px; }
 }
