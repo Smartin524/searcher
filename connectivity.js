@@ -28,7 +28,6 @@
         credentials: 'omit',
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
-        redirect: 'error',
         signal: controller.signal,
       });
       if (pending !== controller) return;
