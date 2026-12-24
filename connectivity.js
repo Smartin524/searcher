@@ -16,19 +16,24 @@
     pending?.abort();
     if (document.hidden) return;
     if (!navigator.onLine) {
+      failures = 0;
       show('网络已断开');
       return;
     }
+    if (!failures) show('');
     const controller = new AbortController();
     pending = controller;
     const timeout = setTimeout(() => controller.abort(), 4000);
     try {
-      await fetch('https://www.google.com/generate_204', {
+      // Alternate endpoints so a blocked connectivity probe alone cannot light the indicator.
+      const url = failures % 2 === 0
+        ? 'https://www.google.com/favicon.ico'
+        : 'https://www.google.com/generate_204';
+      await fetch(url, {
         mode: 'no-cors',
         credentials: 'omit',
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
-        redirect: 'error',
         signal: controller.signal,
       });
       if (pending !== controller) return;
