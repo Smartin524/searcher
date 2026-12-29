@@ -128,6 +128,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
     --glow-pearl: #35303e66;
     --glow-corner: #20395666;
   }
+  /* The GPT icon is solid black; show it in white on dark surfaces. */
+  .ai-shortcuts img[alt="GPT"] { filter: invert(1); }
   .baidu { color: #8faaff; }
   .google-blue { color: #78a7ff; }
   .google-red { color: #ff7778; }
@@ -161,6 +163,20 @@ input::placeholder { color: var(--muted); opacity: 1; }
   box-shadow: 0 0 0 4px #e5932226;
 }
 #connection-warning:hover::before { transform: scale(1.2); }
+
+#update-notice {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--menu);
+  color: var(--text);
+  font-size: 12px;
+  text-decoration: none;
+}
+#update-notice:hover, #update-notice:focus-visible { text-decoration: underline; }
 
 @media (max-height: 510px) {
   body:has(#connection-warning:not([hidden])) { padding-top: 104px; }

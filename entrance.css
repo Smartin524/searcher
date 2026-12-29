@@ -1,0 +1,21 @@
+/* Opening animation, played once per page load: the page unrolls from top to bottom
+   (bookmarks bar, shortcuts, then the search box). CSS only, so it never delays typing.
+   Fill mode is "backwards": when it ends, no transform or clip is left on the page. */
+@media (prefers-reduced-motion: no-preference) {
+  main { animation: entrance-unfold 640ms cubic-bezier(.22, 1, .36, 1) 100ms backwards; }
+  .ai-shortcuts a { animation: entrance-drop 460ms cubic-bezier(.22, 1, .36, 1) 40ms backwards; }
+  #bookmarks-bar { animation: entrance-drop 420ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .skin-canvas { animation: entrance-fade 500ms ease-out backwards; }
+}
+@keyframes entrance-unfold {
+  from { opacity: 0; clip-path: inset(0 0 100% round 14px); }
+  30% { opacity: 1; }
+  /* Negative insets leave room for the shadow. */
+  to { clip-path: inset(-40px -40px round 14px); }
+}
+@keyframes entrance-drop {
+  from { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes entrance-fade {
+  from { opacity: 0; }
+}
