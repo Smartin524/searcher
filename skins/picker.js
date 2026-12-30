@@ -16,50 +16,26 @@
   document.body.append(button);
   let panel = null;
 
-  function option(label, checked, role, onSelect, swatch) {
+  function option(label, daily, note = '') {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'skin-option';
-    item.setAttribute('role', role);
-    item.setAttribute('aria-checked', String(checked));
-    if (swatch) {
-      const chip = document.createElement('span');
-      chip.className = 'skin-swatch';
-      chip.style.setProperty('--a', swatch[0]);
-      chip.style.setProperty('--b', swatch[1]);
-      item.append(chip);
-    }
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(skins.daily === daily));
     const text = document.createElement('span');
     text.textContent = label;
+    const today = document.createElement('span');
+    today.className = 'skin-today';
+    today.textContent = note;
     const check = document.createElement('span');
     check.className = 'skin-check';
     check.textContent = '✓';
-    item.append(text, check);
-    item.addEventListener('click', () => { onSelect(); render(); });
+    item.append(text, today, check);
+    item.addEventListener('click', () => { skins.setDaily(daily); render(); });
     return item;
   }
   function render() {
-    if (!panel) return;
-    const daily = skins.preference().mode === 'daily';
-    const title = document.createElement('div');
-    title.className = 'skin-panel-title';
-    title.textContent = '皮肤';
-    const items = skins.list.map(skin => {
-      const item = option(skin.name, !daily && skin.id === skins.active, 'menuitemradio',
-        () => skins.set({ mode: 'fixed', id: skin.id }), skin.swatch);
-      if (daily && skin.id === skins.active) {
-        const tag = document.createElement('span');
-        tag.className = 'skin-today';
-        tag.textContent = '今日';
-        item.querySelector('.skin-check').replaceWith(tag);
-      }
-      return item;
-    });
-    const divider = document.createElement('div');
-    divider.className = 'skin-divider';
-    const dailyItem = option('每日轮换', daily, 'menuitemcheckbox',
-      () => skins.set(daily ? { mode: 'fixed', id: skins.active } : { mode: 'daily' }));
-    panel.replaceChildren(title, ...items, divider, dailyItem);
+    panel?.replaceChildren(option('默认', false), option('轮换', true, skins.today.name));
   }
   function close() {
     panel?.remove();

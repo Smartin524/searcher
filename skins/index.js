@@ -3,9 +3,10 @@
 // Skin registry. Loaded synchronously in <head>, so the skin's colors apply before first paint.
 //
 // To add a skin:
-//   1. Add an entry to SKINS below (id, name, two swatch colors for the picker).
-//      `months` (1-12) limits when daily rotation may pick it; it can always be chosen by hand.
-//      `dates` (first and last local day, YYYY-MM-DD) does the same for a one-time event.
+//   1. Add an entry to SKINS below (id, name). It then turns up in the rotation on any day.
+//      `dates` (first and last local day, YYYY-MM-DD) makes it an event skin, shown only then
+//      and before all others. `months` (1-12) makes it a season skin, which takes every
+//      other day of those months. A skin can have both.
 //   2. Add its color tokens to skins/skins.css under :root[data-skin="<id>"].
 //   3. Optional animation: set `script`, and in that file call
 //      SearcherSkins.define('<id>', { mount() { ...; return cleanup; } }).
@@ -13,40 +14,53 @@
 //      dark mode and reduced motion, so a skin only has to draw.
 (() => {
   const SKINS = [
-    { id: 'classic', name: '默认', swatch: ['#eef3f8', '#bfdcf9'] },
-    { id: 'christmas', name: '圣诞', swatch: ['#284170', '#d64541'], script: 'skins/christmas.js', months: [12] },
-    { id: 'newyear', name: '2027 跨年', swatch: ['#1b1d4d', '#f3b765'], script: 'skins/newyear.js', dates: ['2026-12-25', '2027-01-31'] },
-    { id: 'spring', name: '春节 · 灵羊', swatch: ['#b3261e', '#f2c14e'], script: 'skins/spring.js', dates: ['2027-02-01', '2027-02-20'] },
-    { id: 'spring-lion', name: '春节 · 醒狮', swatch: ['#d9372a', '#1f8a8c'], script: 'skins/spring-lion.js', dates: ['2027-02-01', '2027-02-20'] },
-    { id: 'spring-town', name: '春节 · 水乡', swatch: ['#e9eef0', '#c8322b'], script: 'skins/spring-town.js', dates: ['2027-02-01', '2027-02-20'] },
-    { id: 'spring-home', name: '春节 · 团圆', swatch: ['#7a2e1f', '#ffc56b'], script: 'skins/spring-home.js', dates: ['2027-02-01', '2027-02-20'] },
-    { id: 'major-ba', name: 'CS Major 布宜诺斯艾利斯', swatch: ['#74acdf', '#f6b40e'], script: 'skins/major-ba.js', dates: ['2027-05-31', '2027-06-20'] },
-    { id: 'worlds', name: '英雄联盟 S 赛', swatch: ['#0a1f3c', '#c8a45c'], script: 'skins/worlds.js', months: [10, 11] },
-    { id: 'halloween', name: '万圣节', swatch: ['#2b1b3d', '#f07a24'], script: 'skins/halloween.js', months: [10] },
-    { id: 'major-sh', name: 'CS Major 上海', swatch: ['#161a3a', '#ff4f8b'], script: 'skins/major-sh.js', dates: ['2027-11-22', '2027-12-12'] },
+    { id: 'classic', name: '默认' },
+    { id: 'claude', name: 'Claude', script: 'skins/claude.js' },
+    { id: 'type', name: '日期海报', script: 'skins/type.js' },
+    { id: 'contour', name: '等高线', script: 'skins/contour.js' },
+    { id: 'rain', name: '雨窗', script: 'skins/rain.js' },
+    { id: 'christmas', name: '圣诞', script: 'skins/christmas.js', months: [12], dates: ['2027-12-24', '2027-12-25'] },
+    { id: 'newyear', name: '2027 跨年', script: 'skins/newyear.js', dates: ['2026-12-26', '2027-01-03'] },
+    { id: 'spring', name: '春节 · 灵羊', script: 'skins/spring.js', dates: ['2027-02-01', '2027-02-20'] },
+    { id: 'spring-town', name: '春节 · 水乡', script: 'skins/spring-town.js', dates: ['2027-02-01', '2027-02-20'] },
+    { id: 'spring-home', name: '春节 · 团圆', script: 'skins/spring-home.js', dates: ['2027-02-01', '2027-02-20'] },
+    { id: 'sakura', name: '樱花', script: 'skins/sakura.js', months: [3, 4] },
+    { id: 'major-ba', name: 'CS Major 布宜诺斯艾利斯', script: 'skins/major-ba.js', dates: ['2027-05-31', '2027-06-20'] },
+    { id: 'msi', name: '英雄联盟 MSI', script: 'skins/msi.js', dates: ['2027-06-25', '2027-07-10'] },
+    { id: 'summer', name: '盛夏海边', script: 'skins/summer.js', months: [7, 8] },
+    { id: 'midautumn', name: '中秋', script: 'skins/midautumn.js', dates: ['2027-09-08', '2027-09-19'] },
+    { id: 'worlds', name: '英雄联盟 S 赛', script: 'skins/worlds.js', months: [10, 11] },
+    { id: 'halloween', name: '万圣节', script: 'skins/halloween.js', dates: ['2027-10-25', '2027-10-31'] },
+    { id: 'major-sh', name: 'CS Major 上海', script: 'skins/major-sh.js', dates: ['2027-11-22', '2027-12-12'] },
   ];
-  const DEFAULT = 'classic'; // Used until the user picks a skin.
   const KEY = 'searcher.skin';
   const animations = new Map();
   let activeId = null;
   let cleanup = null;
 
-  function preference() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+  // The user chooses between the default skin and daily rotation. Older versions let
+  // them pin one skin ({ mode: 'fixed', id }); a pinned seasonal skin now means rotation.
+  function isDaily() {
+    try {
+      const { mode, id } = JSON.parse(localStorage.getItem(KEY)) || {};
+      return mode === 'daily' || (mode === 'fixed' && id !== 'classic');
+    } catch { return false; }
   }
-  function save(pref) {
-    try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch {}
+  // The rotation's skin for today.
+  function todaySkin() {
+    const now = new Date();
+    const day = Math.floor((now - now.getTimezoneOffset() * 60000) / 864e5);
+    const today = new Date(day * 864e5).toISOString().slice(0, 10);
+    const events = SKINS.filter(skin => skin.dates && skin.dates[0] <= today && today <= skin.dates[1]);
+    if (events.length) return events[day % events.length];
+    const season = SKINS.filter(skin => skin.months?.includes(now.getMonth() + 1));
+    const general = SKINS.filter(skin => !skin.dates && !skin.months && skin.id !== 'classic');
+    if (!season.length) return general[day % general.length];
+    const pool = day % 2 ? general : season;
+    return pool[Math.floor(day / 2) % pool.length];
   }
-  function resolve(pref = preference()) {
-    if (pref.mode === 'daily') {
-      const now = new Date();
-      const day = Math.floor((now - now.getTimezoneOffset() * 60000) / 864e5);
-      const today = new Date(day * 864e5).toISOString().slice(0, 10);
-      const pool = SKINS.filter(skin => (!skin.months || skin.months.includes(now.getMonth() + 1)) &&
-        (!skin.dates || (skin.dates[0] <= today && today <= skin.dates[1])));
-      return pool[day % pool.length];
-    }
-    return SKINS.find(skin => skin.id === (pref.id || DEFAULT)) || SKINS[0];
+  function resolve() {
+    return isDaily() ? todaySkin() : SKINS[0];
   }
   function mount() {
     const skin = SKINS.find(item => item.id === activeId);
@@ -157,17 +171,19 @@
 
   globalThis.SearcherSkins = {
     list: SKINS,
-    preference,
     canvasLayer,
     opening,
     searchBox,
     cssVar,
     get active() { return activeId; },
-    // pref: { mode: 'fixed', id } or { mode: 'daily' }
-    set(pref) {
-      save(pref);
-      apply(resolve(pref));
+    get daily() { return isDaily(); },
+    get today() { return todaySkin(); },
+    setDaily(daily) {
+      try { localStorage.setItem(KEY, JSON.stringify({ mode: daily ? 'daily' : 'default' })); } catch {}
+      apply(daily ? todaySkin() : SKINS[0]);
     },
+    // For checking a skin out of season from the console; not saved.
+    preview(id) { apply(SKINS.find(skin => skin.id === id)); },
     define(id, animation) {
       animations.set(id, animation);
       if (id === activeId) mount();
@@ -176,6 +192,12 @@
 
   apply(resolve());
   document.addEventListener('DOMContentLoaded', mount);
+  // A choice made in one tab applies to the others too.
+  addEventListener('storage', event => {
+    if (event.key !== KEY) return;
+    apply(resolve());
+    document.dispatchEvent(new CustomEvent('searcher-skinchange'));
+  });
   // Daily mode: a page left open overnight switches when it is shown again.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) apply(resolve());

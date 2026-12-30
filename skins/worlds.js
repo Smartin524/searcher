@@ -6,13 +6,10 @@
 // the right behind a silver cup. In front lies the battlefield: a nexus-like
 // crystal, a river, and three lanes of light that converge on the cup.
 //
-// The sky, the land and the cup are painted once into cached canvases. The cup is the
-// Summoner's Cup as redesigned in 2025, a small 3D model whose silver mirrors a made-up room.
+// The sky, the land and the cup are painted once into cached canvases. Beams above the
+// keep project the official Worlds emblem (icons/worlds.png) into the sky.
 SearcherSkins.define('worlds', {
-  // The cup's geometry and what its metal reflects outlive a change of skin.
-  kept: { cups: new Map() },
   mount() {
-    const { kept } = this;
     const TAU = Math.PI * 2;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
@@ -40,14 +37,16 @@ SearcherSkins.define('worlds', {
     let river = [];
     let turrets = [];
     let art = null;      // Cached canvases, or null when they need repainting.
+    let emblem = null;   // The official artwork, once it has loaded.
+    let emblemAt = 0;
     let pending = null;  // A new window size that has not been laid out yet.
 
     function readColors() {
       const names = ['sky-top', 'sky-mid', 'sky-low', 'sky-horizon', 'glow', 'beam', 'cloud', 'cloud-shade', 'ridge-1', 'ridge-2', 'ridge-3',
         'ridge-lit', 'mist', 'ground-far', 'ground-near', 'tree-light', 'tree', 'tree-dark', 'stone-light', 'stone', 'stone-dark', 'path',
         'river-far', 'river-near', 'plaster', 'plaster-shade', 'roof-light', 'roof', 'roof-dark', 'tile-light', 'tile', 'tile-dark', 'wood',
-        'window', 'gold-light', 'gold', 'gold-dark', 'metal-low', 'metal-high', 'metal-sky', 'key', 'rim', 'core-light',
-        'core', 'core-dark', 'enamel', 'enamel-light', 'enamel-dark', 'ring', 'lane', 'mote', 'letter'];
+        'window', 'gold-light', 'gold', 'gold-dark', 'silver-light', 'silver', 'silver-shade', 'silver-dark', 'core-light',
+        'core', 'core-dark', 'ring', 'lane', 'mote'];
       c = Object.fromEntries(names.map(name => [name, SearcherSkins.cssVar(`--wl-${name}`).split(' ').map(Number)]));
       night = SearcherSkins.cssVar('--wl-night') === '1';
       art = null;
@@ -73,9 +72,9 @@ SearcherSkins.define('worlds', {
       place = { box, side, ground, depth };
       // Beside the search box when there is room, otherwise a small cup below it.
       const roomy = side >= 170;
-      const s = roomy ? Math.min(H * 0.0068, side / 78) : Math.max(0, (H - box.bottom) / 120);
+      const s = roomy ? Math.min(H * 0.006, side / 84) : Math.max(0, (H - box.bottom) / 120);
       // In a narrow window it also stays left of the skin button.
-      const cupX = roomy ? box.right + side * 0.53 : Math.min(W * 0.8, W - 54 - 35 * s);
+      const cupX = roomy ? box.right + side * 0.55 : Math.min(W * 0.8, W - 54 - 35 * s);
       const daisY = roomy ? Math.min(ground + depth * 0.58, H - 60 - 5 * s) : H - 7.5 * s - 3; // Clear of the skin button.
       place.cup = { s, x: cupX, y: daisY - 12 * s };
       const castle = Math.min(H * 0.0034, box.left / 112);
@@ -87,6 +86,11 @@ SearcherSkins.define('worlds', {
       if (place.tower) place.tower.y = hill(place.tower.x) + 2;
       const nexusY = ground + depth * 0.6;
       const headroom = roomy ? Infinity : (nexusY - box.bottom) / 58; // The crystal must fit under the search box.
+      // The emblem hangs over the keep, or in the corner beside the shortcuts when there is no
+      // keep. The artwork fills three quarters of its square.
+      const open = (place.castle ? place.castle.y - place.castle.s * 90 : box.top) - 44;
+      const size = Math.min(open / (place.castle ? 0.86 : 0.78), place.castle ? box.left * 0.62 : W * 0.19, H * 0.27);
+      place.emblem = size < 70 ? null : { size, x: place.castle?.x ?? W * 0.15, y: 44 + open * (place.castle ? 0.38 : 0.46) };
       place.nexus = { s: Math.max(0, Math.min(depth / 82, W / 520, headroom)), x: roomy ? box.left * 0.46 : W * 0.16, y: nexusY };
 
       // Lanes in screen space: far side, straight through, near side, like the map seen from a hill.
@@ -182,16 +186,15 @@ SearcherSkins.define('worlds', {
 
     // Materials take a surface normal (x right, y up, z to the viewer) and return a color.
     const ramp = (low, mid, high, light) => (light < 0.5 ? mix(c[low], c[mid], light * 2) : mix(c[mid], c[high], light * 2 - 1));
-    const daylight = (nx, ny, nz) => clamp(-nx * 0.5 + ny * 0.62 + nz * 0.36);
+    const daylight = (nx, ny, nz) => clamp(nx * 0.5 + ny * 0.62 + nz * 0.36);
     const stone = (nx, ny, nz) => ramp('stone-dark', 'stone', 'stone-light', daylight(nx, ny, nz));
     const gilt = (nx, ny, nz) => ramp('gold-dark', 'gold', 'gold-light', daylight(nx, ny, nz));
 
-    // Solid of revolution, bottom to top. Each part is a cubic profile [[radius, y] x 4].
+    // Faceted solid of revolution, bottom to top; `facets` is even. Each part is a cubic profile [[radius, y] x 4].
     // Every row is an ellipse; the ones above cover the backs of the ones below.
     const TILT = 0.14;
-    const LOOK = 1.5; // The cup is close, so its dais is seen from higher up.
     function revolve(ctx, parts, step) {
-      for (const { curve: p, material, facets = 0, turn = 0 } of parts) {
+      for (const { curve: p, material, facets } of parts) {
         const reach = Math.max(Math.abs(p[3][1] - p[0][1]), Math.abs(p[3][0] - p[0][0]) * 0.35);
         const rows = Math.max(2, Math.ceil(reach / step));
         for (let i = 0; i <= rows; i++) {
@@ -208,20 +211,13 @@ SearcherSkins.define('worlds', {
           const up = -dr / length;
           const fill = ctx.createLinearGradient(-r, 0, r, 0);
           const stop = (angle, normal) => fill.addColorStop(clamp((Math.sin(angle) + 1) / 2), rgb(material(Math.sin(normal) * out, up, Math.cos(normal) * out)));
-          if (facets) {
-            const size = TAU / facets;
-            for (let a = -Math.PI / 2 - ((Math.PI / 2 + turn) % size); a < Math.PI / 2; a += size) {
-              const from = Math.max(a, -Math.PI / 2);
-              const to = Math.min(a + size, Math.PI / 2);
-              const middle = a + size / 2;
-              if (to <= from) continue;
-              // Nearly flat facets, each with a touch of its own curve.
-              stop(from + 1e-4, middle + (from - middle) * 0.3);
-              stop((from + to) / 2, middle);
-              stop(to - 1e-4, middle + (to - middle) * 0.3);
-            }
-          } else {
-            for (let j = 0; j <= 30; j++) { const a = (j / 30 - 0.5) * Math.PI; stop(a, a); }
+          // Nearly flat facets, each with a touch of its own curve.
+          const size = TAU / facets;
+          for (let from = -Math.PI / 2; from < Math.PI / 2 - 1e-3; from += size) {
+            const middle = from + size / 2;
+            stop(from + 1e-4, middle - size * 0.15);
+            stop(middle, middle);
+            stop(from + size - 1e-4, middle + size * 0.15);
           }
           ctx.fillStyle = fill;
           ctx.beginPath();
@@ -287,7 +283,13 @@ SearcherSkins.define('worlds', {
       // Cloud banks: heaped lobes, shaded below and lit from the glow's side, over a flat base.
       const random = seeded(41);
       const [u, ratio] = [H / 820, Math.min(2, devicePixelRatio || 1)];
-      const banks = [[0.07, 0.25, 300, 1], [0.33, 0.15, 190, 0.62], [0.73, 0.21, 230, 0.7], [0.985, 0.15, 260, 0.9], [0.3, 0.52, 250, 0.75]];
+      const banks = [[0.02, 0.44, 300, 1], [0.33, 0.15, 190, 0.62], [0.73, 0.21, 230, 0.7], [0.985, 0.15, 260, 0.9], [0.3, 0.52, 250, 0.75]];
+      const [shade, light] = [c['cloud-shade'], c.cloud].map(color => layer(96, 96, 1, l => {
+        const fill = l.createRadialGradient(48, 48, 0, 48, 48, 48);
+        [[0, 1], [0.5, 0.86], [0.78, 0.4], [1, 0]].forEach(([at, k]) => fill.addColorStop(at, rgb(color, k)));
+        l.fillStyle = fill;
+        l.fillRect(0, 0, 96, 96);
+      }));
       for (const [bx, by, long, tall] of banks) {
         const w = long * Math.max(u, W / 1800);
         const h = 74 * tall * u;
@@ -301,15 +303,13 @@ SearcherSkins.define('worlds', {
           return { x: w * (0.5 + way * along * 0.4), y: h - r * 0.7 - (0.76 * h * heap - r * 0.7) * random() ** 0.7, r };
         }).sort((a, b) => a.y - b.y);
         const bank = layer(w, h * 1.3, ratio, l => {
-          const body = [[0, 1], [0.5, 0.86], [0.78, 0.4], [1, 0]];
           for (const { x, y, r } of lobes) {
-            for (const [dx, dy, size, color, alpha] of [[0, 0, 1.12, c['cloud-shade'], night ? 0.5 : 0.34], [0.12 * r, -0.16 * r, 0.96, c.cloud, 0.66]]) {
-              const fill = l.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r * size);
-              body.forEach(([at, k]) => fill.addColorStop(at, rgb(color, k * alpha)));
-              l.fillStyle = fill;
-              l.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
-            }
+            l.globalAlpha = night ? 0.5 : 0.34;
+            l.drawImage(shade, x - r * 1.12, y - r * 1.12, r * 2.24, r * 2.24);
+            l.globalAlpha = 0.66;
+            l.drawImage(light, x - r * 0.84, y - r * 1.12, r * 1.92, r * 1.92);
           }
+          l.globalAlpha = 1;
           // The underside dissolves into the haze, the ends thin out.
           l.globalCompositeOperation = 'destination-out';
           l.fillStyle = linear(l, 0, h * 0.62, 0, h * 1.12, [[0, c.cloud, 0], [1, c.cloud, 1]]);
@@ -769,7 +769,7 @@ SearcherSkins.define('worlds', {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
-      const body = [[0, c.plaster], [0.4, mix(c.plaster, c['plaster-shade'], 0.4)], [1, mix(c['plaster-shade'], c['ridge-2'], 0.4)]];
+      const body = [[0, mix(c['plaster-shade'], c['ridge-2'], 0.4)], [0.6, mix(c.plaster, c['plaster-shade'], 0.4)], [1, c.plaster]];
       const slab = (half, top, h, fill = body) => { ctx.fillStyle = linear(ctx, -half, 0, half, 0, fill); ctx.fillRect(-half, top, half * 2, h); };
       if (night) halo(ctx, 0, -54, 34, c.core, 0.5);
       shape(ctx, [[-2.6, 0], [-1.6, -47], [1.6, -47], [2.6, 0]], linear(ctx, -2.4, 0, 2.4, 0, body));
@@ -1004,26 +1004,26 @@ SearcherSkins.define('worlds', {
     }
 
     function paintLand(ctx) {
-      const { ground, side, castle, tower, depth } = place;
+      const { ground, side, castle, tower, depth, cup } = place;
       const sunX = W - side * 0.88;
       const u = 820 / H;
       const fold = x => 1 - Math.abs(2 * noise(x) - 1);
       const peaks = (x, seed) => fold(x * 0.0058 * u + seed) * 0.5 + fold(x * 0.0131 * u + seed * 2) * 0.27 + fold(x * 0.031 * u + seed) * 0.15 + fold(x * 0.083 * u) * 0.08;
-      // Granite peaks behind Seoul, softer hills toward Nagoya.
-      const far = x => ground - H * (0.06 + (0.05 + 0.2 * smooth(0.45, 0.95, x / W) + 0.06 * smooth(0.4, 0, x / W)) * peaks(x, 2.3));
+      // Granite peaks behind Seoul, softer hills toward Nagoya, and a wide pass behind the cup's slim stem.
+      const far = x => ground - H * (0.06 + (0.05 + 0.2 * smooth(0.45, 0.95, x / W) + 0.06 * smooth(0.4, 0, x / W)) * peaks(x, 2.3) * (1 - 0.75 * Math.exp(-(((x - cup.x) / (cup.s * 20 + 1)) ** 4))));
       ridge(ctx, far, ground, c['ridge-1'], 0.35, sunX);
       mist(ctx, ground - H * 0.05, H * 0.13, night ? 0.25 : 0.6);
       if (side > 170) paintCity(ctx, sunX);
       ridge(ctx, hill, ground, c['ridge-2'], 0, sunX); // Rounded and wooded: no lit rock faces.
       if (tower) {
         paintTower(ctx);
-        // Namsan is wooded all over.
+        // Namsan is wooded all over, down to the wall that hides its foot.
         const random = seeded(3);
         const woods = Array.from({ length: 900 }, () => {
           const x = tower.x + (random() + random() - 1) * H * 0.42;
           return { x, y: hill(x) + 2 + random() ** 1.3 * H * 0.13, r: lerp(3.4, 6, random()) / u };
         }).sort((a, b) => a.y - b.y);
-        for (const { x, y, r } of woods) if (Math.abs(x - tower.x) > tower.s * 8 || y > tower.y + tower.s * 1.2) tree(ctx, x, y, r, random, 0.62, mix(c['ridge-2'], c.mist, clamp((y - ground + H * 0.16) / H / 0.3)));
+        for (const { x, y, r } of woods) if (y - r * 3 < wallTop(x) && (Math.abs(x - tower.x) > tower.s * 8 || y > tower.y + tower.s * 1.2)) tree(ctx, x, y, r, random, 0.62, mix(c['ridge-2'], c.mist, clamp((y - ground + H * 0.16) / H / 0.3)));
       }
       mist(ctx, ground - H * 0.02, H * 0.09, night ? 0.22 : 0.5);
       if (castle) {
@@ -1050,721 +1050,310 @@ SearcherSkins.define('worlds', {
     // Strokes of "S17", 1 high.
     const LETTERS = [[0, new Path2D('M.56 .2 C.5 .02 .08 -.02 .06 .25 C.05 .5 .58 .46 .57 .74 C.56 1.04 .1 1.03 .03 .78')], [0.86, new Path2D('M0 .2 L.2 0 V1 M.02 1 H.38')], [1.48, new Path2D('M0 .16 V0 H.56 L.2 1')]];
 
-    // The Summoner's Cup of 2025 is a small 3D model with five-fold symmetry. Its parts are smooth
-    // patches, drawn into a depth buffer that keeps the surface normal of every sample; the normal
-    // then looks up what polished silver would reflect there. One ornament, turned around the
-    // axis, gives the front of the cup and its knobbly outline alike.
-    //
-    // Points are [across, y, out]: across the face of the pentagon that is being modelled, up from
-    // the foot, and out from the axis. The cup is 92 high. The eye is close and level with its neck,
-    // so the bowl towers a little and the foot is seen from above, like the real one on its stage.
-    const EYE = 46;
-    const FAR = 200;
-    const FIFTH = TAU / 5;
-    const HALF = Math.tan(FIFTH / 2); // Half a side of a pentagon, per unit of its inner radius.
-    const [SILVER, GOLD, GEM, SHADE, ONYX, FIN, PANEL, SATIN, CUT, CHROME] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // Which reflections a part gets; see the materials below.
-    // Where copies of a part stand: [turn around the axis, 1 or -1 to mirror it]. The cup is its own
-    // mirror image, so only the right half of it is modelled and drawn.
-    const FRONT = [[0, 1]];
-    const FACES = [[0, 1], [FIFTH, 1]];
-    const PAIRS = [[0, 1], [FIFTH, 1], [FIFTH, -1]];
-    const NEAR = [[0, 1], [FIFTH, -1]]; // What shows from the side of a figure is its near half.
-    const CORNERS = [[FIFTH * 0.5, 1], [FIFTH * 1.5, 1]];
+    // The Summoner's Cup as redesigned in 2025, drawn by hand in flat planes like the keep: its
+    // right side faces the light, its left side is in shade. Coordinates: x from the axis, y down
+    // the page, foot at 1258. Most shapes describe the right half and are mirrored for the left.
+    function silver(v) {
+      const steps = [c['silver-dark'], c['silver-shade'], c.silver, c['silver-light']];
+      const at = clamp(v) * 3;
+      const i = Math.min(2, Math.floor(at));
+      return rgb(mix(steps[i], steps[i + 1], at - i));
+    }
+    const golden = v => rgb(ramp('gold-dark', 'gold', 'gold-light', clamp(v)));
+    const blue = v => rgb(ramp('core-dark', 'core', 'core-light', clamp(v)));
 
-    // Smooth curve through [y, value] pairs.
-    const through = pairs => y => {
-      let i = 0;
-      while (i < pairs.length - 2 && y > pairs[i + 1][0]) i++;
-      const at = j => pairs[clamp(j, 0, pairs.length - 1)];
-      const slope = j => (at(j + 1)[1] - at(j - 1)[1]) / (at(j + 1)[0] - at(j - 1)[0]);
-      const span = at(i + 1)[0] - at(i)[0];
-      const t = clamp((y - at(i)[0]) / span);
-      const k = 1 - t;
-      return k * k * (1 + 2 * t) * at(i)[1] + t * t * (3 - 2 * t) * at(i + 1)[1] + span * (k * k * t * slope(i) - t * t * k * slope(i + 1));
-    };
-    // Smooth curve through points, as a function of 0..1.
-    const along = points => {
-      const parts = points[0].map((_, j) => through(points.map((p, i) => [i / (points.length - 1), p[j]])));
-      return t => parts.map(part => part(t));
-    };
-    // The front was traced from what the eye sees; this undoes the perspective at a given depth.
-    const seen = (x, y, out) => { const k = (FAR - out) / FAR; return [x * k, EYE + (y - EYE) * k, out]; };
-    // How far out the bowl's faces stand by height, and the shields in front of them by seen height.
-    const wall = through([[58.2, 4.4], [59.2, 5.5], [60.4, 7.2], [61.8, 9.3], [65.6, 12.9], [70, 15.2], [76, 17], [82, 18], [88, 18.6]]);
-    const shield = through([[60.2, 13.6], [61.8, 14.5], [64.1, 16.2], [67, 18], [72, 19.8], [78, 20.6], [95, 21.4]]);
-    const on = (x, y, lift = 0) => seen(x, y, shield(y) + lift);
-
-    // The model in patches: grids of points with their normals. Nothing in it depends on the size
-    // of the window or the colors, so it is worked out once.
-    function buildCup() {
-      const patches = [];
-      // One smooth surface: point(u, v) for u and v in 0..1, as nu x nv cells for every copy.
-      function patch(point, nu, nv, copies, material = SILVER) {
-        const row = nu + 1;
-        const grid = new Float64Array(row * (nv + 1) * 6);
-        for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 6) grid.set(point(i / nu, j / nv), k);
-        // How the grid changes along a row or a column at its n-th of `count` points. The ends look at
-        // two neighbors, or a dome would come to a point at its pole.
-        const change = (k, step, n, count) => {
-          if (count < 2) return grid[n ? k : k + step] - grid[n ? k - step : k];
-          if (!n) return 4 * grid[k + step] - 3 * grid[k] - grid[k + 2 * step];
-          return n < count ? grid[k + step] - grid[k - step] : 3 * grid[k] - 4 * grid[k - step] + grid[k - 2 * step];
-        };
-        const down = row * 6;
-        for (let j = 0, k = 0; j <= nv; j++) {
-          for (let i = 0; i <= nu; i++, k += 6) {
-            const ux = change(k, 6, i, nu);
-            const uy = change(k + 1, 6, i, nu);
-            const uz = change(k + 2, 6, i, nu);
-            const vx = change(k, down, j, nv);
-            const vy = change(k + 1, down, j, nv);
-            const vz = change(k + 2, down, j, nv);
-            const nx = uy * vz - uz * vy;
-            const ny = uz * vx - ux * vz;
-            const nz = ux * vy - uy * vx;
-            const l = Math.hypot(nx, ny, nz) || 1;
-            grid[k + 3] = nx / l;
-            grid[k + 4] = ny / l;
-            grid[k + 5] = nz / l;
-          }
-        }
-        patches.push({ grid, nu, nv, copies, material });
-      }
-
-      // Profiles are lists of [radius, height, bulge, material], with an edge at every entry.
-      function profile(nodes, draw) {
-        for (let i = 1; i < nodes.length; i++) {
-          const [[r0, h0], [r1, h1, bulge = 0, material = SILVER]] = [nodes[i - 1], nodes[i]];
-          const long = Math.hypot(r1 - r0, h1 - h0) || 1;
-          const at = v => { const b = bulge * 4 * v * (1 - v) / long; return [lerp(r0, r1, v) + (h1 - h0) * b, lerp(h0, h1, v) - (r1 - r0) * b]; };
-          draw(at, bulge ? 6 : 1, material);
-        }
-      }
-      // The two entries of a dome that is level at its top, so that no dimple shows there.
-      const crown = (r, h0, h1, material) => [[r, h0], [0.002, h1, (h1 - h0) / r * Math.hypot(r, h1 - h0) / 4, material]];
-      // Turned around the axis of the cup; `wave` lifts it as a function of the angle. It starts a
-      // little left of the middle, so that no seam shows there.
-      const lathe = (nodes, wave = () => 0) => profile(nodes, (at, rows, material) => patch((u, v) => {
-        const a = lerp(-0.17, 1.85, u);
-        const [r, y] = at(v);
-        return [Math.sin(a) * r, y + wave(a), Math.cos(a) * r];
-      }, 32, rows, FRONT, material === SILVER ? CHROME : material));
-      // Turned around an axis that points out of a face: jewels, bosses, medallions. `lean` tips it
-      // back; `rim` gives another outline than a circle.
-      const disc = ([x, y, out], size, nodes, copies, { sides = 0, lean = 0, tall = 1, rim = u => [Math.cos(u * TAU + Math.PI / 2), Math.sin(u * TAU + Math.PI / 2)] } = {}) => profile(nodes, (at, rows, material) => {
-        const point = (u, v) => {
-          const [r, h] = at(v);
-          const [dx, dy] = rim(u).map(q => q * r * size);
-          return [x + dx, y + dy * tall, out + h * size - dy * lean];
-        };
-        // A stone's facets stay flat because each is a patch of its own.
-        if (sides) for (let i = 0; i < sides; i++) patch((u, v) => { const [p, q] = [point(i / sides, v), point((i + 1) / sides, v)]; return p.map((n, j) => lerp(n, q[j], u)); }, 1, rows, copies, material);
-        else patch(point, Math.round(28 + size * 4), rows, copies, material);
-      });
-      // A band between two curves; `section` lists [share of the width, height, material, bulge],
-      // and `swell` scales the heights along the way.
-      const band = (left, right, section, rows, copies, swell = () => 1) => {
-        for (let i = 1; i < section.length; i++) {
-          const [[w0, h0], [w1, h1, material, bulge = 0]] = [section[i - 1], section[i]];
-          patch((u, v) => {
-            const [a, b, w] = [left(v), right(v), lerp(w0, w1, u)];
-            return [lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w) + (lerp(h0, h1, u) + bulge * 4 * u * (1 - u)) * swell(v)];
-          }, bulge ? 7 : 1, rows, copies, material);
+    function drawTrophy(ctx) {
+      const fill = (d, color) => { ctx.fillStyle = color; ctx.fill(new Path2D(d)); };
+      // Runs paint(tone, side) for both halves; tone(v) darkens the planes of the shaded one.
+      const both = paint => {
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.scale(side, 1);
+          paint((v, metal = silver) => metal(side > 0 ? v + 0.06 : v * 0.78 - 0.1), side);
+          ctx.restore();
         }
       };
-      // A limb along a path; radius(v) gives [half width, half depth], and `bow` bends its rings
-      // toward the end of the path, as they look on a round arm.
-      const limb = (path, radius, copies, rows = 24, material = SILVER, bow = 0) => patch((u, v) => {
-        const [p, q, [r, d]] = [path(Math.max(0, v - 0.01)), path(Math.min(1, v + 0.01)), radius(v)];
-        const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-        const a = u * TAU;
-        const c0 = path(v);
-        const [tx, ty] = [(q[0] - p[0]) / l * r, (q[1] - p[1]) / l * r];
-        const ahead = bow * Math.sin(a);
-        return [c0[0] - ty * Math.cos(a) + tx * ahead, c0[1] + tx * Math.cos(a) + ty * ahead, c0[2] + Math.sin(a) * d];
-      }, 20, rows, copies, material);
-      // Walls with a pentagonal plan. Corners are cut by `cut` and hollowed by `hollow`.
-      const pentagon = (nodes, cut, hollow = 0) => profile(nodes, (at, rows, material) => {
-        patch((u, v) => { const [r, y] = at(v); return [(2 * u - 1) * (r * HALF - cut), y, r]; }, 6, rows, FACES, material);
-        patch((u, v) => {
-          const [r, y] = at(v);
-          const out = r / Math.cos(FIFTH / 2) - cut * Math.sin(FIFTH / 2);
-          return [(2 * u - 1) * cut * Math.cos(FIFTH / 2), y, out - hollow * 4 * u * (1 - u)];
-        }, hollow ? 8 : 1, rows, CORNERS, material);
+      // Turned metal: an outline shrunk toward the axis gives crisp bands from shade to light,
+      // with the edge of the shade a little right of the axis.
+      const turned = (d, lift = 0) => {
+        const path = new Path2D(d);
+        for (const [side, share, v] of [[-1, 1, 0.1], [-1, 0.86, 0.36], [-1, 0.42, 0.62], [1, 1, 0.58], [1, 0.9, 0.98], [1, 0.5, 0.74], [1, 0.16, 0.62], [-1, 0.16, 0.62]]) {
+          ctx.save();
+          ctx.scale(side * share, 1);
+          ctx.fillStyle = silver(v + lift);
+          ctx.fill(path);
+          ctx.restore();
+        }
+      };
+      // Round plate with a crescent of shade on the side away from the light.
+      const plate = (x, y, rx, ry, low, high, metal = silver) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+        ctx.fillStyle = metal(low);
+        ctx.fill();
+        ctx.clip();
+        ctx.beginPath();
+        ctx.ellipse(x + rx * 0.24, y - ry * 0.16, rx, ry, 0, 0, TAU);
+        ctx.fillStyle = metal(high);
+        ctx.fill();
+        ctx.restore();
+      };
+      // Six-sided sapphire in a silver frame.
+      const sapphire = (x, y, r, squeeze = 1) => {
+        const corner = (i, size) => [x + Math.sin(i * TAU / 6) * size * squeeze, y - Math.cos(i * TAU / 6) * size];
+        for (let i = 0; i < 6; i++) shape(ctx, [[x, y], corner(i, r * 1.32), corner(i + 1, r * 1.32)], silver([0.95, 1, 0.6, 0.3, 0.42, 0.72][i]));
+        for (let i = 0; i < 6; i++) shape(ctx, [[x, y], corner(i, r), corner(i + 1, r)], blue([0.72, 0.4, 0.2, 0.05, 0.16, 0.42][i]));
+      };
+
+      // Bowl, with a lit rim.
+      both(tone => {
+        fill('M-1 206 H206 C214 300 196 420 152 502 C134 540 112 562 80 578 H-1Z', tone(0.5));
+        fill('M-1 480 H112 C108 530 96 556 70 578 H-1Z', silver(0.52));
+        fill('M-1 204 H209 L208 224 H-1Z', tone(0.92));
       });
 
-      const tools = { patch, lathe, disc, band, limb, pentagon, crown };
-      buildBowl(tools);
-      buildFigure(tools);
-      buildStem(tools);
-      buildBase(tools);
-      return patches;
-    }
+      // Ornaments at the sides: the same orb, hooded figure and sapphire seen from the edge.
+      both(tone => {
+        fill('M206 212 C238 226 250 280 232 346 L200 372Z', tone(0.36));
+        fill('M216 236 C236 262 236 306 220 344 L208 350 C220 306 220 270 212 238Z', tone(0.6, golden));
+        plate(250, 252, 25, 55, 0.3, 0.62);
+        plate(262, 252, 18, 43, 0.5, 0.95);
+        plate(270, 253, 11, 29, 0.08, 0.42, blue);
+        fill('M226 420 L262 410 L272 440 L262 482 L234 496 L212 470Z', tone(0.72));
+        fill('M236 428 L260 422 L266 442 L258 474 L238 484Z', blue(0.1));
+        fill('M250 425 L260 422 L266 442 L258 474Z', blue(0.45));
+        fill('M184 378 C214 354 252 362 268 392 C276 410 262 424 246 418 L216 472 C206 502 196 516 184 514 L164 470Z', tone(0.4));
+        fill('M216 366 C240 362 260 374 268 392 C276 410 262 424 246 418 L206 398Z', tone(0.9));
+        fill('M204 342 C212 306 244 288 280 298 C272 312 272 322 280 334 C272 358 254 374 232 380 L204 376Z', tone(0.86));
+        fill('M280 298 C264 302 256 316 258 332 C260 348 254 360 242 370 C262 366 274 352 280 334 C272 322 272 312 280 298Z', silver(0.22));
+      });
 
-    function buildBowl({ patch, band, limb }) {
-      patch((u, v) => {
-        const y = lerp(58.2, 87.8, v);
-        const r = wall(y);
-        const a = 2 * u - 1;
-        return [a * r * HALF, y, r + 2 * (1 - a * a)];
-      }, 14, 40, FACES, PANEL);
-      // Rim: a rounded lip over two rails.
-      for (const [y, h] of [[87.6, 0.5], [84.7, 0.55], [83.4, 0.55]]) limb(t => [lerp(-13, 13, t), y, wall(y) + 2.2 - 1.6 * (2 * t - 1) ** 2], () => [h, 0.8], FACES, 8);
-      // A thin raised line around the crescent.
-      limb(along([[11.6, 87], [10.9, 83.4], [9.2, 79.8], [6.6, 76.6]].map(([x, y]) => seen(x, y, wall(y) + 2.2 - x * x / 90))), () => [0.26, 0.4], FRONT, 20);
+      // Buttresses that run from the crown to the bottom of the bowl, in two planes.
+      both(tone => {
+        fill('M174 360 C186 420 168 516 140 576 L116 576 L132 440Z', tone(0.88));
+        fill('M174 360 L132 440 L116 576 L95 576 L104 462Z', tone(0.4));
+      });
 
-      // Straps: slabs down the front corners, cut off at a slant. The ones further back hide behind them.
-      const edge = along([[15.6, 78.6], [15.3, 74], [14.6, 68], [13.7, 63], [12.7, 59]].map(([x, y]) => [x, y, lerp(14.6, 19.6, (y - 59) / 20)]));
-      const strap = (inward, back) => t => { const [x, y, out] = edge(t * (1 - 0.014 * inward)); return seen(x - inward, y, out - back); };
-      const face = u => (u < 0.7 ? strap(2.5 * u / 0.7, -0.7 * u / 0.7) : strap(lerp(2.5, 3.7, (u - 0.7) / 0.3), lerp(-0.7, 0.8, (u - 0.7) / 0.3)));
-      band(strap(0, 3), strap(0, 0), [[0, 0], [1, 0]], 24, FRONT);
-      band(strap(0, 0), strap(2.5, -0.7), [[0, 0], [0.09, 0.35], [1, 0, SILVER, 0.3]], 24, FRONT);
-      band(strap(2.5, -0.7), strap(3.7, 0.8), [[0, 0], [1, 0, SILVER, 0.12]], 24, FRONT);
-      patch((u, v) => { const [x, y, out] = face(u)(1); return [x, y - 0.4 * v, out - 0.9 * v]; }, 20, 1, FRONT);
-
-      // Shield: a heavy chevron with a polished rim that runs up into the fins, and a plate inside.
-      const outer = along([[0, 60.2], [4.5, 63], [8.8, 67.4], [12.3, 72.4], [15.5, 78.6]].map(p => on(...p)));
-      const inner = along([[0, 64.3], [3.5, 67], [7.2, 70.9], [11.2, 75], [15.2, 79]].map(p => on(...p)));
-      band(outer, inner, [[0, -3], [0, 0.5], [0.05, 1.2], [0.17, 1.25], [0.23, 0.55], [0.86, 1, ONYX, 0.35], [1, -0.2]], 28, FRONT, t => Math.min(1, (1 - t) * 3));
-      patch((u, v) => { const [x, y, out] = inner(lerp(0.03, 0.75, v)); return [x * u, y + (1 - u) * v * 2, out - 0.3 + 0.8 * (1 - u)]; }, 6, 14, FRONT);
-      // On the side faces only its near arm shows, which tapers down to the collar in the outline.
-      const keel = along([[0, 60.3, 13], [4, 63, 15], [8, 67.4, 17], [11, 72.6, 19]].map(p => seen(...p)));
-      const crease = along([[0, 63.4, 15], [3.5, 66.6, 16.6], [7.2, 70.9, 18.4], [10.7, 73, 19.1]].map(p => seen(...p)));
-      band(keel, crease, [[0, -3], [0, 0.3], [0.1, 0.7], [0.2, 0.3], [1, 0, ONYX, 0.2]], 24, [[FIFTH, -1]]);
-
-      // Fins: four overlapping feathers. Every one ends in a slanting lip of gold and steps out over
-      // the next; a silver spine follows their inner edge.
-      const feathers = [
-        [[[15.9, 98.7], [16.9, 95.9], [17.5, 92.6], [17.6, 89.4]], [[15.7, 98.6], [14.4, 95.4], [13.5, 91], [13.3, 86.2]]],
-        [[[17.1, 90.4], [17.1, 87], [16.9, 83.5]], [[12.9, 86.6], [12, 83.4], [11, 80]]],
-        [[[16.4, 84.6], [16.4, 81.4], [16, 78.1]], [[10.5, 80.5], [10, 77.6], [9.4, 74.4]]],
-        [[[14.7, 79], [13.9, 76.6], [12.9, 74.4]], [[9, 74.9], [9.2, 73.8], [9.6, 72.4]]],
-      ];
-      for (const [i, sides] of feathers.entries()) {
-        const [far, near] = sides.map(along);
-        // Every feather lies on the one below; the first is drawn out to a point.
-        const thick = v => (i ? 1 : Math.min(1, v * 1.7) ** 0.7);
-        const blade = (u, v, h) => {
-          const [p, q] = [far(v), near(v)];
-          const sag = i < 3 ? 1.3 * u * (1 - u) * v ** 4 : 0; // The lip is a shallow hollow curve.
-          return seen(lerp(p[0], q[0], u), lerp(p[1], q[1], u) + sag, 20 + 2.1 * v + h * thick(v));
-        };
-        const dome = u => 0.9 * Math.sin(0.35 + 2 * u + 0.18 * i);
-        patch((u, v) => blade(u, v, dome(u)), 10, 14, FRONT, FIN);
-        patch((u, v) => blade(0, v, dome(0) - 3 * u), 1, 14, FRONT);
-        patch((u, v) => { const [x, y, out] = blade(1, v, dome(1) - 1.6 * u); return [x - 0.5 * u * thick(v), y, out]; }, 1, 14, FRONT);
-        limb(t => blade(1, lerp(0.1, 1, t), dome(1) - 0.1), t => [0.2 * thick(t), 0.25], FRONT, 14);
-        if (i < 3) limb(t => { const [x, y, out] = blade(lerp(0.015, 0.99, t), 1, dome(t)); return [x, y - 0.1, out]; }, t => [lerp(0.13, 0.36, t), 0.35], FRONT, 14, GOLD);
-      }
-    }
-
-    // The figure under the moon, on every face.
-    function buildFigure({ patch, disc, band, limb, crown }) {
-      const path = points => along(points.map(p => seen(...p)));
-      // Crescent: a broad silver blade, hollowed and gilded inside.
-      const outside = path([[0, 79.4, 21], [4.4, 80.3, 21], [7.9, 83.4, 21.3], [9.6, 88, 21.8], [9.2, 91.8, 22.2], [7.5, 95, 22.6]]);
-      const inside = path([[0, 87.4, 23], [2.8, 87.9, 23], [4.9, 89.3, 23], [6.2, 91.3, 23], [6.9, 93.1, 22.8], [7.4, 94.9, 22.6]]);
-      const across = (from, to, height, material, cells = 7) => patch((u, v) => { const [p, q, w] = [outside(v), inside(v), lerp(from(v), to(v), u)]; return [lerp(p[0], q[0], w), lerp(p[1], q[1], w), lerp(p[2], q[2], w) + height(u) * Math.min(1, (1 - v) * 5)]; }, cells, 44, PAIRS, material);
-      const lip = t => lerp(0.2, 0.42, smooth(0.6, 0.92, t));
-      const fold = t => lerp(0.66, 0.42, smooth(0.5, 0.92, t));
-      across(() => 0, () => 0, u => 0.5 - 1.1 * u, SILVER, 1);
-      across(() => 0, lip, u => 0.5 + 0.5 * Math.sin(u * Math.PI * 0.8), SILVER);
-      across(lip, fold, u => 0.4 - 1.1 * Math.sin(u * Math.PI), GOLD, 10);
-      across(fold, () => 1, u => 0.5 + 0.45 * Math.sin(u * Math.PI), ONYX);
-      // Moon: a blue dome on stacked rings, with one notched block on top.
-      const moon = seen(0, 93.4, 23.4);
-      disc(moon, 5.1, [[1, -0.2], [1, 0.02], [0.96, 0.08], [0.82, 0.14, 0.03, ONYX], [0.82, 0.22], [0.78, 0.27], [0.68, 0.29, 0.02], [0.68, 0.36], [0.64, 0.39], [0.57, 0.33], [0.55, 0.4], [0.51, 0.42], [0.48, 0.34]], FACES);
-      disc(moon, 5.1, crown(0.49, 0.35, 0.52, GEM), FACES);
-      for (const [a, wide, long] of [[-0.6, 0.24, 5.12], [-0.34, 0.24, 5.12], [0, 0.78, 5.4], [0.34, 0.24, 5.12], [0.6, 0.24, 5.12]]) {
-        const [sin, cos] = [Math.sin(a), Math.cos(a)];
-        const spoke = way => t => { const r = lerp(4.2, long, t); return [sin * r + cos * way * wide, moon[1] + cos * r - sin * way * wide, 24.1]; };
-        band(spoke(-1), spoke(1), [[0, -1.4], [0.12, 0.1], [0.88, 0.1], [1, -1.4]], 1, FACES);
-      }
-
-      // Hood: one shell from the peak around the cheeks to the neck.
-      const hem = path([[0, 88.2, 23.6], [1.3, 87.1, 23.9], [2, 85.6, 24], [3.1, 84.1, 23.8], [4.4, 82.5, 23.4], [4.2, 81, 23.2], [3, 79.7, 23.3], [1.9, 78.5, 23.5], [1.5, 77, 23.7]]);
-      const brim = path([[0, 85, 25.4], [0.8, 85, 25.3], [1.7, 84.4, 25.1], [2.7, 83.2, 24.9], [3.2, 82, 24.7], [2.8, 80.9, 24.6], [1.8, 79.7, 24.6], [0.7, 78.5, 24.5], [0, 77.2, 24.3]]);
-      band(hem, brim, [[0, -1.4], [0.08, 0], [0.9, 0.1, SILVER, 0.75], [1, -0.7]], 48, PAIRS);
-      // The face: a hollow under either cheek, and below them the chin.
-      patch((u, v) => {
-        const [x, y] = brim(lerp(0.08, 1, v));
-        const dent = Math.exp(-(((x * u / 0.93 - 1.5) / 1.1) ** 2) - ((y - 77.4) / 1.5) ** 2);
-        return [x * u, y, 24.8 - 1.7 * dent - 0.25 * u * u];
-      }, 12, 26, PAIRS, SATIN);
-      // Helmet: ridged down the middle, broad at the brow, and drawn down into the nose.
-      const mask = through([[80.7, 0.25], [82, 0.55], [83.6, 0.85], [84.6, 1.2], [85.2, 1.85], [86.4, 1.7], [87.6, 1.15], [88.3, 0.1]]);
-      const ridge = through([[80.7, 24.8], [82, 25.8], [84.2, 26.6], [85.2, 26.6], [87, 25.8], [88.3, 24.2]]);
-      const helmet = (u, y) => seen(mask(y) * u, y, ridge(y) - mask(y) * u ** 1.25 * lerp(0.4, 0.9, smooth(83.5, 85.5, y)));
-      const brow = u => 84.4 + 0.8 * u; // Above it the helmet is dark, below it the nose is bright.
-      for (const [from, to, material] of [[() => 88.3, brow, ONYX], [brow, () => 80.7, SILVER]]) {
-        const at = (u, v) => helmet(u, lerp(from(u), to(u), v));
-        patch(at, 8, 18, PAIRS, material);
-        patch((u, v) => { const [x, y, out] = at(1, v); return [x, y, out - 1.5 * u]; }, 1, 18, PAIRS, SHADE);
-      }
-      // The notch in its brow.
-      limb(path([[0, 86.5, 26.2], [0.3, 86.65, 25.9], [0.6, 86.8, 25.6]]), () => [0.1, 0.2], PAIRS, 4, SHADE);
-
-      // Arms: a full shoulder out of the neck, broad cuffs, the sleeve down to the elbow, and
-      // the forearm and flat hand that come back to lie on the stone's upper corners.
-      const arm = path([[2.9, 80.6, 22.4], [4.6, 78.7, 22.8], [6.1, 76.7, 22.7], [7.4, 74.8, 22.3], [8.6, 72.9, 21.8], [9.8, 71, 21]]);
-      const thick = t => lerp(2.05, 1.4, smooth(0.15, 0.8, t)) * Math.sqrt(1.02 - Math.max(0, 1 - t / 0.24, (t - 0.82) / 0.18) ** 2);
-      limb(arm, t => [thick(t), thick(t) * 0.85], NEAR, 28, SILVER, 0.5);
-      for (const [from, to, swell] of [[0.3, 0.42, 0.34], [0.42, 0.53, 0.3], [0.53, 0.62, 0.2]]) {
-        limb(t => arm(lerp(from, to, t)), t => { const r = thick(lerp(from, to, t)) + swell * Math.sin(t * Math.PI) ** 0.7; return [r, r * 0.85]; }, NEAR, 8, SATIN, 0.5);
-      }
-      const fore = path([[10.6, 69.9, 20.7], [9.5, 71.2, 21.6], [7.6, 72.8, 22.6], [5.4, 74.6, 23.4], [3.4, 75.9, 24], [1.9, 76.5, 24.2], [0.7, 76.5, 24.2]]);
-      const flesh = through([[0, 0.12], [0.05, 0.75], [0.2, 1.35], [0.42, 1.3], [0.6, 0.9], [0.8, 0.8], [1, 0.35]]);
-      limb(fore, t => [flesh(t), flesh(t) * 0.75], NEAR, 40);
-      // Fingers, side by side over the back of the hand.
-      for (const side of [-0.42, 0, 0.42]) limb(t => { const [x, y, out] = fore(lerp(0.78, 0.99, t)); return [x + side * 0.35, y + side * (1 - 0.35 * t), out + 0.42]; }, t => [0.24, 0.3 * Math.sin(0.3 + t * 2.6)], NEAR, 8);
-
-      // Six-sided sapphire in a deep bezel that hangs forward, and the golden hollows beside it.
-      const stone = seen(0, 72.3, 21.7);
-      const hang = { sides: 6, lean: -0.5 };
-      disc(stone, 3.6, [[0.94, -1.2], [1, -1], [1, 0.2], [0.95, 0.27], [0.83, 0.27], [0.8, 0.16, 0, SHADE]], FACES, hang);
-      // Its facets meet above the middle, and those below are broken once more.
-      const cut = (i, r, h, up = 0) => { const a = i * TAU / 6 + Math.PI / 2; const [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r + up]; return [stone[0] + dx, stone[1] + dy, stone[2] + h + 0.5 * dy]; };
-      const facet = (a, b, d, e) => patch((u, v) => a.map((n, j) => lerp(lerp(n, b[j], u), lerp(d[j], e[j], u), v)), 1, 1, FACES, CUT);
-      const heart = cut(0, 0, 2.1, 0.35);
-      const corner = Array.from({ length: 7 }, (_, i) => cut(i, 2.9, 0.6));
-      const middle = [mix(corner[2], heart, 0.4), cut(3, 1.75, 1.75, -0.1), mix(corner[4], heart, 0.4)];
-      for (const i of [0, 1, 4, 5]) facet(corner[i], corner[i + 1], heart, heart);
-      for (const i of [0, 1]) {
-        facet(corner[i + 2], corner[i + 3], middle[i], middle[i + 1]);
-        facet(middle[i], middle[i + 1], heart, heart);
-      }
-      const petal = along([[1.3, 5], [-0.1, 4.6], [-0.2, 3.2], [-0.8, 1.6], [-1.6, 0.1], [-1.4, -1.2], [-0.1, -1.6], [1.4, -0.7], [2.9, 1.1], [3.9, 2.9], [3.2, 4.3], [1.3, 5]].map(([x, y]) => [(x - 0.9) / 1.12, (y - 0.6) / 1.12]));
-      const [px, py, out] = seen(6, 68.2, 20.2);
-      disc([px, py, out], 1, [[0.8, -1.6], [1.08, 0.4], [0.98, 0.75], [0.86, 0.6], [0.8, 0.3, 0, GOLD]], NEAR, { rim: petal, lean: -0.45 });
-      patch((u, v) => { const [x, y] = petal(u).map(q => q * (1 - v) * 0.8); return [px + x, py + y, out + 0.45 * y + 0.3 - 0.9 * v * (2 - v)]; }, 32, 10, NEAR, GOLD);
-    }
-
-    function buildStem({ lathe, disc, limb, crown }) {
-      // The bowl sits in a flared cap over the collar.
-      lathe([[7.6, 60], [5.3, 59, 0.3], [5.7, 58.8], [5.8, 58], [5.3, 57.7], [6.3, 57.4], [6.4, 56.9], [5.9, 56.6], [5.9, 55.6], [6.4, 55.4], [6.5, 54.4, -0.4], [6, 54.1], [5.4, 53.9], [5.3, 53.4]]);
-      // Scroll knobs: a silver roll between two golden ones.
-      const knobs = [[0.56, 1], [1.42, 1]];
-      for (const [x, r, out, material] of [[0, 1.15, 1.5, SILVER], [-1.25, 0.32, 1.5, GOLD], [1.25, 0.32, 1.5, GOLD], [-1.8, 0.6, 0.7, SILVER], [1.8, 0.6, 0.7, SILVER]]) {
-        limb(t => [x * (0.5 + 0.5 * Math.sin(t * Math.PI)), 57.6 - 4.4 * t, 6.2 + out * 1.3 * Math.sin(t * Math.PI) ** 0.7], () => [r, r], knobs, 14, material);
-      }
-      // Neck: a small cup with a deep swag between two studs, then a double ring.
-      lathe([[5.6, 53.6], [4.1, 48.6, 0.35], [4.45, 48.3], [4.45, 47.7], [4.1, 47.5], [4.4, 47.2], [4.4, 46.6], [3.95, 46.3]]);
-      limb(t => { const s = 2 * t - 1; const y = 52.7 - 3.7 * (1 - s * s) ** 0.8; const r = lerp(4.1, 5.4, (y - 48.6) / 5) + 0.1; const a = s * 0.6; return [Math.sin(a) * r, y, Math.cos(a) * r]; }, t => { const r = 0.14 + 0.36 * Math.sin(t * Math.PI); return [r, r]; }, FACES, 24);
-      disc([0, 52.8, 5.1], 0.62, [[1, -0.5], ...crown(1, 0, 0.8)], CORNERS);
-      // Waist with oval bosses, a bell that ends in a ledge, a recess, and the drum with its brim.
-      lathe([[3.95, 46.4], [5.1, 42.2, 0.12], [5.5, 41.9], [5.4, 41.2]]);
-      disc([0, 44.5, 4.6], 1.2, [[1.1, -0.3], [1.05, 0.25, 0, GOLD], [0.85, 0.3, 0, GOLD], ...crown(0.8, 0.2, 0.75, CHROME)], FACES, { tall: 1.5, lean: 0.2 });
-      lathe([[5.2, 41.3], [6.4, 36.9, 0.35], [6.9, 36.6], [6.9, 35.9], [6.2, 35.6], [6.1, 33.7, 0.2], [6.8, 33.4], [6.9, 33]]);
-      lathe([[6.9, 33.4], [9.7, 31.7, 0.25], [10, 31.3], [9.6, 30.9], [9.2, 30.4, 0.05], [9.5, 28.9, 0.1], [9.8, 28.7], [9.9, 28], [9.3, 27.7], [8, 27.5]]);
-      // A thin garland hangs in a shallow curve between the stones on the brim.
-      limb(t => { const s = 2 * t - 1; const y = 31.4 + 1.6 * s * s; const a = s * FIFTH / 2; const r = lerp(10, 7.6, (y - 31.4) / 1.8) - 0.05; return [Math.sin(a) * r, y, Math.cos(a) * r]; }, () => [0.36, 0.4], FACES, 24);
-      const set = { sides: 6, lean: 0.5 };
-      disc([0, 31.4, 9.4], 2.2, [[1, -0.7], [1, 0.25], [0.88, 0.42], [0.76, 0.42], [0.72, 0.28]], CORNERS, set);
-      disc([0, 31.4, 9.4], 2.2, [[0.74, 0.28], [0.002, 0.6, 0, CUT]], CORNERS, set);
-      lathe([[8, 27.6], [8.1, 25.9, 0.15], [8.7, 25.5], [8.8, 24.9], [8.2, 24.6], [9.1, 21, 0.25], [10, 20.6], [10.1, 19.9], [9.6, 19.7], [11.2, 17.4, 0.3], [11.6, 16.8]]);
-    }
-
-    function buildBase({ patch, disc, pentagon, band, limb, crown }) {
-      // Plinth: straight in front, its sides bowed and swept far back.
-      const side = (u, inset) => { const bow = 1.3 * Math.sin(u * Math.PI); return [lerp(15.1, 24.2, u) + bow - inset, lerp(19.2, -19, u) + 0.24 * bow - inset * (1 - u)]; };
-      const plinth = [[0.2, 0], [0, 2.6], [0.6, 3.1], [7, 3.6]];
-      for (let i = 1; i < plinth.length; i++) {
-        const at = v => [lerp(plinth[i - 1][0], plinth[i][0], v), lerp(plinth[i - 1][1], plinth[i][1], v)];
-        patch((u, v) => { const [inset, y] = at(v); const [x, z] = side(0, inset); return [x * (2 * u - 1), y, z]; }, 6, 1, FRONT);
-        patch((u, v) => { const [inset, y] = at(v); const [x, z] = side(u, inset); return [x, y, z]; }, 20, 1, FRONT);
-      }
-      pentagon([[16.8, 3], [14.9, 13.6, -0.8], [15.1, 14], [14.8, 17], [14.3, 17.6], [13.6, 17.7], [9, 18, 0, ONYX]], 3.2, 1);
-      // Medallion: a flat slab, arched and almost upright so that its top stands clear of the body,
-      // around a silver ring, a gilded bowl, steps and a boss.
-      const lean = 0.05;
-      const front = y => 18 - lean * y;
-      const foot = [[7.5, -2.4], [11.4, -1.6], [11.5, 4]];
-      const round = [[10.2, 9.6], [6.9, 13.8], [3.4, 15.4]];
-      // Seen from the side the slab runs up to a corner, and its far edge is straight.
-      const slabs = [[[...foot, ...round, [0, 15.9]], FRONT], [[...foot, ...round, [0, 17.6]], [[FIFTH, -1]]], [[...foot.slice(0, 2), [10.6, 4], [8.2, 10], [2, 17.5], [2, 17.5], [0, 17.6]], [[FIFTH, 1]]]];
-      const dish = t => { const a = lerp(-1.4, Math.PI / 2, t); const y = 6 + 8.5 * Math.sin(a); return seen(8.5 * Math.cos(a), y, front(y)); };
-      for (const [points, copies] of slabs) band(along(points.map(([x, y]) => seen(x, y, front(y)))), dish, [[0, -3.6], [0, 0], [0.1, 0.35], [0.9, 0.35, ONYX, 0.3], [1, 0]], 40, copies);
-      const middle = seen(0, 6, front(6));
-      disc(middle, 7.8, [[1, 0], [0.86, 0.02, 0.05], [0.68, -0.09, -0.03, GOLD], [0.66, -0.02], [0.61, 0], [0.54, -0.06, 0.02, GOLD], [0.52, 0], [0.47, 0.01], [0.43, -0.04], ...crown(0.43, -0.04, 0.1, ONYX)], FACES, { lean });
-      // Our own mark: a bud of three leaves, drawn in raised gold lines on the boss.
-      const boss = ([x, y]) => [x, middle[1] + y, middle[2] + 0.85 - 0.1 * (x * x + y * y) - lean * y];
-      for (const leaf of [[[0.12, -2.1], [1.2, -1.1], [2.1, 0.1], [2.3, 1.5], [1.5, 0.7], [0.9, -0.4], [0.12, -2.1]], [[0, -1.2], [0.75, 0], [0.62, 1.2], [0, 2.4]]]) limb(along(leaf.map(boss)), () => [0.15, 0.2], PAIRS, 24, GOLD);
-      const clasp = way => t => [way * lerp(2.1, 1.3, t), lerp(3.2, 5.4, t), lerp(19, 17.6, t)];
-      band(clasp(-1), clasp(1), [[0, -1.6], [0.1, 0.3], [0.3, 0.7], [0.7, 0.7], [0.9, 0.3], [1, -1.6]], 1, FACES);
-    }
-
-    // What the metal mirrors, by its normal: 0 is black, 1 is light. The night of the final has tall
-    // lamps left and right in a dark hall over a pale floor. By day the room is white, and black
-    // screens stand in it, because silver only shows its shape when something dark is near.
-    const between = (from, to, soft, v) => smooth(from - soft, from + soft, v) * smooth(to + soft, to - soft, v);
-    function room(x, y, hall) {
-      const bent = x + 0.08 * y + 0.025 * Math.sin(y * 5); // Nothing mirrored in a curve has a straight edge.
-      const level = y + 0.12 * x + 0.04 * Math.sin(x * 6);
-      if (hall) {
-        let light = 0.07 + 0.12 * smooth(0.1, -0.2, level);
-        light = lerp(light, 0.92 - 0.55 * smooth(-0.3, -0.95, y), smooth(-0.13, -0.19, level) * smooth(0.8, 0.7, Math.abs(x)));
-        light = lerp(light, 0.98 - 0.35 * smooth(0.1, -0.5, y), between(-0.52, -0.19, 0.02, bent) * between(-0.55, 0.42, 0.025, level));
-        light = lerp(light, 0.9 - 0.3 * smooth(0.3, -0.4, y), between(0.2, 0.5, 0.02, bent) * between(-0.55, 0.36, 0.025, level));
-        light = lerp(light, 0.75, between(0.5, 0.6, 0.025, level) * smooth(0.6, 0.4, Math.abs(x)));
-        return lerp(light, 0.95, Math.max(between(-0.81, -0.76, 0.02, x), 0.85 * between(0.77, 0.81, 0.02, x)) * smooth(0.6, 0.4, Math.abs(y)));
-      }
-      let light = 0.95 - 0.14 * smooth(-0.1, -0.7, y) - 0.12 * smooth(0.2, 0.9, Math.abs(x));
-      light = lerp(light, 0.12 + 0.3 * smooth(0.2, -0.3, level), between(0.1, 0.34, 0.018, bent) * between(-0.3, 0.42, 0.025, level));
-      light = lerp(light, 0.08 + 0.35 * smooth(0.1, -0.35, level), between(-0.54, -0.33, 0.018, bent) * between(-0.34, 0.5, 0.025, level));
-      light = lerp(light, 0.15 + 0.3 * smooth(0.4, 0.62, level), between(0.42, 0.58, 0.02, level) * smooth(0.7, 0.6, Math.abs(x)));
-      light = lerp(light, 0.32, between(-0.62, -0.5, 0.025, level) * smooth(0.6, 0.5, Math.abs(x)));
-      return lerp(light, 0.2, between(0.72, 0.82, 0.03, Math.abs(x)));
-    }
-    function silver(x, y, hall = night) {
-      const light = clamp(room(x, y, hall));
-      const color = ramp('metal-low', 'metal-sky', 'metal-high', light);
-      const warm = 0.5 * smooth(0.25, 0.6, light) * smooth(-0.3, 0.1, y);
-      // The scene's own light catches the sides.
-      const rim = (night ? 0.8 : 0.3) * between(0.73, 0.84, 0.03, Math.abs(x)) * smooth(0.6, 0.4, Math.abs(y));
-      const lit = warm ? mix(color, c.key, warm) : color;
-      return rim ? mix(lit, c.rim, rim) : lit;
-    }
-    // Gold mirrors broad shapes only: a dark side, a bronze one and one bright patch.
-    function gilded(x, y) {
-      const level = y + 0.35 * x + 0.05 * Math.sin(x * 4);
-      let light = 0.66 - 0.56 * smooth(0.06, 0.34, level) + 0.2 * smooth(0.45, 0.7, level);
-      light = lerp(light, 0.2, smooth(-0.3, -0.62, level));
-      light = lerp(light, 1, Math.max(between(-0.4, -0.1, 0.1, x + 0.4 * y), between(0.2, 0.42, 0.08, x + 0.4 * y)) * between(-0.45, 0.16, 0.1, level));
-      const deep = mix(c['gold-dark'], c['metal-low'], 0.72);
-      return light < 0.35 ? mix(deep, c['gold-dark'], light / 0.35) : light < 0.7 ? mix(c['gold-dark'], c.gold, (light - 0.35) / 0.35) : mix(c.gold, c['gold-light'], (light - 0.7) / 0.3);
-    }
-    // The stem is turned, so one broad soft lamp stands in the middle of every tier and bends with
-    // its slope; a thin streak follows on the right, and flared parts show a horizon.
-    function chrome(x, y) {
-      const wide = 1 + 0.5 * y;
-      const middle = -0.06 + 0.3 * y;
-      let light = (night ? 0.08 : 0.4) + (night ? 0.16 : 0.35) * smooth(0.55, 0.95, Math.abs(x));
-      light = lerp(light, night ? 0.04 : 0.12, between(0.34, 0.58, 0.07, Math.abs(x - middle)) * (night ? 0.5 : 0.85));
-      light = lerp(light, 0.97, between(middle - 0.36 * wide, middle + 0.32 * wide, 0.09, x));
-      light = lerp(light, 0.8, between(middle + 0.58, middle + 0.66, 0.035, x));
-      light = lerp(light, night ? 0.1 : 0.2, smooth(0.42, 0.5, y + 0.1 * x * x) * smooth(0.95, 0.75, y));
-      light = lerp(light, night ? 0.4 : 0.55, smooth(-0.5, -0.62, y));
-      const color = mix(ramp('metal-low', 'metal-sky', 'metal-high', clamp(light)), c.key, 0.4 * smooth(0.5, 0.9, light));
-      return mix(color, c.rim, (night ? 0.85 : 0.3) * between(0.86, 0.95, 0.03, Math.abs(x)));
-    }
-    // Blue glass: deep above, lit from below, with one window in it.
-    function sapphire(x, y) {
-      const deep = ramp('enamel-dark', 'enamel', 'enamel-light', clamp(0.26 - 0.5 * y + 0.8 * smooth(-0.12, -0.5, y - 0.3 * x) + 0.1 * x));
-      return mix(deep, c['metal-high'], 0.85 * smooth(0.16, 0.08, Math.hypot(x + 0.36, (y - 0.42) * 1.3)));
-    }
-    // Cut stones: every facet has one tone, from navy to pale. Those at the sides turn away from the
-    // light, or they would wash out.
-    function faceted(x, y) {
-      const away = smooth(0.55, 0.85, Math.abs(x));
-      return ramp('enamel-dark', 'enamel', 'enamel-light', clamp(0.4 + 0.9 * x * (1 - away) - 0.7 * y - 0.1 * away));
-    }
-    // Cuffs and cheeks are small and round, so they get one soft light from above and a dim one below.
-    const satin = (x, y) => ramp('metal-low', 'metal-sky', 'metal-high', 0.24 + 0.72 * smooth(-0.05, 0.5, y + 0.25 * x) + 0.3 * smooth(-0.4, -0.75, y));
-    // Parts turned to the dark hall even by day: black on the left, a lamp's light on the right.
-    const onyx = (x, y) => silver(x * 0.6 + 0.15, y * 0.5 + 0.22, true);
-    // The fins are black at night and silver by day.
-    const fin = (x, y) => (night ? silver(x * 0.6, y * 0.5 + 0.1) : silver(x, y));
-    // The bowl's wall is broad and calm: a pearl patch with a curved edge into slate.
-    function panel(x, y) {
-      const pearl = Math.max(between(0.12, 0.5, 0.07, Math.abs(x)) * smooth(-0.24, -0.1, y - 0.4 * x), between(-0.45, 0.1, 0.09, x) * smooth(-0.34, -0.46, y + 0.3 * x));
-      const light = lerp(night ? 0.22 : 0.42, 0.96 - 0.3 * smooth(0.12, -0.3, y), pearl);
-      const color = mix(ramp('metal-low', 'metal-sky', 'metal-high', light), c.key, 0.3 * pearl);
-      return night ? mix(color, c.rim, 1.4 * pearl * (1 - pearl)) : color;
-    }
-    const hollow = (x, y) => mix(silver(x, y), c['metal-low'], 0.8);
-
-    // Draws the model at `scale` pixels to a unit, its axis in the middle and its foot at `foot`.
-    // Every pixel holds four samples: two rows of two, the odd rows shifted by half a step so that
-    // steep edges get more tones. Both halves of the picture come from the same samples.
-    function render(patches, width, height, scale, foot) {
-      const fine = scale * 2;
-      const across = width; // Samples in a row of the right half.
-      const rows = height * 2;
-      const depth = new Float32Array(across * rows).fill(-1e6);
-      const leftward = new Float32Array(across * rows); // The normal, as the reflection sees it.
-      const upward = new Float32Array(across * rows);
-      const kind = new Uint8Array(across * rows);
-
-      // Corners of the patch at hand, seven numbers each: x and y in samples, z toward the eye,
-      // the normal's x and y, and how far its place shifts the reflection.
-      const STRIDE = 7;
-      const v = new Float64Array(patches.reduce((most, { grid }) => Math.max(most, grid.length), 0) / 6 * STRIDE);
-      function triangle(a, b, d, side, material) {
-        const ax = v[a];
-        const ay = v[a + 1];
-        const bx = v[b] - ax;
-        const by = v[b + 1] - ay;
-        const dx = v[d] - ax;
-        const dy = v[d + 1] - ay;
-        const area = bx * dy - by * dx;
-        if (Math.abs(area) < 1e-6 || ax + Math.max(0, bx, dx) < 0) return;
-        const top = Math.max(0, Math.ceil(ay + Math.min(0, by, dy)));
-        const bottom = Math.min(rows - 1, Math.floor(ay + Math.max(0, by, dy)));
-        // Weights of a, b and d grow by these per sample.
-        const ux = dy / area;
-        const uy = -dx / area;
-        const wx = -by / area;
-        const wy = bx / area;
-        const sx = -ux - wx;
-        const z = v[a + 2];
-        const zu = v[b + 2] - z;
-        const zw = v[d + 2] - z;
-        const n = v[a + 3] * side + v[a + 5];
-        const nu = v[b + 3] * side + v[b + 5] - n;
-        const nw = v[d + 3] * side + v[d + 5] - n;
-        const m = v[a + 4] * side + v[a + 6];
-        const mu = v[b + 4] * side + v[b + 6] - m;
-        const mw = v[d + 4] * side + v[d + 6] - m;
-        const least = Math.min(0, bx, dx) + ax;
-        const most = Math.max(0, bx, dx) + ax;
-        for (let y = top; y <= bottom; y++) {
-          const shift = y & 1 ? 0.25 : -0.25;
-          const u0 = (shift - ax) * ux + (y - ay) * uy;
-          const w0 = (shift - ax) * wx + (y - ay) * wy;
-          const s0 = 1 - u0 - w0;
-          // Where the row enters and leaves the triangle.
-          let from = least - shift;
-          let to = most - shift;
-          if (ux > 0) from = Math.max(from, -u0 / ux); else if (ux < 0) to = Math.min(to, -u0 / ux); else if (u0 < 0) continue;
-          if (wx > 0) from = Math.max(from, -w0 / wx); else if (wx < 0) to = Math.min(to, -w0 / wx); else if (w0 < 0) continue;
-          if (sx > 0) from = Math.max(from, -s0 / sx); else if (sx < 0) to = Math.min(to, -s0 / sx); else if (s0 < 0) continue;
-          const first = Math.max(0, Math.ceil(from - 1e-6));
-          const last = Math.min(across - 1, Math.floor(to + 1e-6));
-          for (let x = first, i = y * across + first; x <= last; x++, i++) {
-            const u = u0 + x * ux;
-            const w = w0 + x * wx;
-            const near = z + u * zu + w * zw;
-            if (near <= depth[i]) continue;
-            depth[i] = near;
-            leftward[i] = n + u * nu + w * nw;
-            upward[i] = m + u * mu + w * mw;
-            kind[i] = material;
-          }
+      // Front of the bowl, with two rails under the rim.
+      both(tone => {
+        fill('M-1 206 H146 C144 300 124 384 92 440 H-1Z', tone(0.6));
+        for (const y of [236, 256]) {
+          fill(`M70 ${y} H144 V${y + 10} H70Z`, tone(0.98));
+          fill(`M70 ${y + 10} H144 V${y + 15} H70Z`, tone(0.25));
         }
-      }
-      for (const { grid, nu, nv, copies, material } of patches) {
-        const row = nu + 1;
-        const count = row * (nv + 1);
-        const facing = new Float64Array(count);
-        for (const [turn, way] of copies) {
-          const sin = Math.sin(turn);
-          const cos = Math.cos(turn);
-          for (let i = 0; i < count; i++) {
-            const k = i * 6;
-            const o = i * STRIDE;
-            const x = sin * grid[k + 2] + cos * grid[k] * way;
-            const z = cos * grid[k + 2] - sin * grid[k] * way;
-            const near = FAR / (FAR - z);
-            const rise = (grid[k + 1] - EYE) * near;
-            // Samples lie in the middle of their cells, and the axis on the edge of the first one.
-            v[o] = x * near * fine - 0.5;
-            v[o + 1] = (foot - (EYE + rise) * scale) * 2 - 0.5;
-            v[o + 2] = z;
-            v[o + 3] = sin * grid[k + 5] + cos * grid[k + 3] * way;
-            v[o + 4] = grid[k + 4];
-            // Seen from another spot, a flat face mirrors another part of the room.
-            v[o + 5] = x * near * 0.01;
-            v[o + 6] = rise * 0.004;
-            facing[i] = (cos * grid[k + 5] - sin * grid[k + 3] * way) * (FAR - z) - v[o + 3] * x + v[o + 4] * (EYE - grid[k + 1]);
-          }
-          for (let j = 0; j < nv; j++) {
-            for (let i = 0; i < nu; i++) {
-              const p = j * row + i;
-              // Either side of a patch may face us.
-              const side = facing[p] + facing[p + 1] + facing[p + row] + facing[p + row + 1] < 0 ? -1 : 1;
-              triangle(p * STRIDE, (p + 1) * STRIDE, (p + row + 1) * STRIDE, side, material);
-              triangle(p * STRIDE, (p + row + 1) * STRIDE, (p + row) * STRIDE, side, material);
-            }
-          }
-        }
-      }
+      });
 
-      // Whatever stands in front of its surroundings shades them: compare the depth with blurred
-      // copies of itself, on a coarse grid because the shade is soft anyway.
-      const cell = Math.max(1, Math.round(fine * 0.42));
-      const [gw, gh] = [Math.ceil(across / cell) + 1, Math.ceil(rows / cell) + 1];
-      const filled = new Float32Array(gw * gh);
-      const sum = new Float32Array(gw * gh);
-      for (let y = 0; y < rows; y += 2) {
-        for (let x = 0, i = y * across; x < across; x += 2, i += 2) {
-          if (!kind[i]) continue;
-          const g = ((y / cell) | 0) * gw + ((x / cell) | 0);
-          filled[g]++;
-          sum[g] += depth[i];
+      // Crown fins: overlapping blades with golden seams.
+      both(tone => {
+        fill('M170 366 C152 412 128 442 104 464 L88 428 L98 404 L172 350Z', tone(0.34));
+        for (const [blade, inner, seam] of [
+          ['M186 290 C184 318 180 336 172 356 L96 408 C106 382 114 362 118 340Z', 'M150 316 L138 379 L96 408 C106 382 114 362 118 340Z', 'M174 346 L172 358 L92 412 L98 398Z'],
+          ['M190 234 C190 262 189 276 186 296 L116 346 C128 318 135 300 138 274Z', 'M162 254 L152 320 L116 346 C128 318 135 300 138 274Z', 'M187 284 L186 297 L112 350 L118 336Z'],
+          ['M177 146 C190 176 193 206 190 240 L136 282 C138 236 144 190 160 164Z', 'M177 146 C166 184 162 224 162 262 L136 282 C138 236 144 190 160 164Z', 'M191 227 L190 241 L134 285 L136 271Z'],
+        ]) {
+          fill(blade, tone(0.86));
+          fill(inner, tone(0.42));
+          fill(seam, tone(0.62, golden));
         }
-      }
-      const blur = (source, radius) => {
-        let from = source;
-        for (const [step, count, lines, stride] of [[1, gw, gh, gw], [gw, gh, gw, 1], [1, gw, gh, gw], [gw, gh, gw, 1]]) {
-          const to = new Float32Array(from.length);
-          for (let n = 0; n < lines; n++) {
-            let total = 0;
-            for (let k = -radius; k < count; k++) {
-              if (k + radius < count) total += from[n * stride + (k + radius) * step];
-              if (k - radius > 0) total -= from[n * stride + (k - radius - 1) * step];
-              if (k >= 0) to[n * stride + k * step] = total;
-            }
-          }
-          from = to;
-        }
-        return from;
-      };
-      const surround = radius => { const weight = blur(filled, radius); return blur(sum, radius).map((value, i) => (weight[i] ? value / weight[i] : -1e3)); };
-      const [close, wide] = [surround(1), surround(3)];
-      // How much light a sample keeps from under the parts above it.
-      const open = (mean, strength, lift, x, y, z) => {
-        const gx = Math.max(0, x / cell - 0.5);
-        const gy = Math.max(0, y / cell - 0.5 - lift); // Light comes from above.
-        const x0 = gx | 0;
-        const y0 = gy | 0;
-        const g = y0 * gw + x0;
-        const fx = gx - x0;
-        const fy = gy - y0;
-        const rise = (mean[g] * (1 - fx) + mean[g + 1] * fx) * (1 - fy) + (mean[g + gw] * (1 - fx) + mean[g + gw + 1] * fx) * fy - z - 0.1;
-        return rise <= 0 ? 1 : 1 - Math.min(0.62, Math.min(1.6, rise) * strength);
-      };
+      });
 
-      // Colors by material and normal, worked out when first needed; -1 marks an empty entry.
-      const SIZE = 192;
-      const REACH = 1.5; // Normals plus the shift for their place stay within this.
-      const materials = [silver, gilded, sapphire, hollow, onyx, fin, panel, satin, faceted, chrome];
-      const colors = JSON.stringify(c);
-      if (kept.colors !== colors) Object.assign(kept, { colors, mirrored: new Float32Array(SIZE * SIZE * 3 * materials.length).fill(-1) });
-      const table = kept.mirrored;
-      const entry = (material, tx, ty) => {
-        const k = ((material * SIZE + ty) * SIZE + tx) * 3;
-        if (table[k] < 0) table.set(materials[material]((tx / (SIZE - 1) * 2 - 1) * REACH, (ty / (SIZE - 1) * 2 - 1) * REACH), k);
-        return k;
-      };
-      const place = value => Math.max(0, Math.min(SIZE - 1.001, (value / REACH + 1) / 2 * (SIZE - 1)));
-      const dark = Float32Array.from(c['metal-low'], value => value * 0.55); // The deepest shade.
-      const high = Float32Array.from(c['metal-high']);
-      const image = new ImageData(width, height);
-      const { data } = image;
-      const half = width / 2;
-      const step = Math.max(1, Math.round(fine * 0.07));
-      const below = step * across;
-      const tone = new Float64Array(6); // Right half's color, then the left half's.
-      const add = (material, nx, ny, shade, glint, share) => {
-        const py = place(ny);
-        const ty = py | 0;
-        const fy = py - ty;
-        // tone += lerp(lerp(dark, color, shade), high, glint) * share, with what both halves have in
-        // common worked out first.
-        const dim = (1 - shade) * (1 - glint) * share;
-        const lit = shade * (1 - glint) * share;
-        const flash = glint * share;
-        for (let o = 0; o < 6; o += 3) {
-          const px = place(o ? -nx : nx);
-          const tx = px | 0;
-          const fx = px - tx;
-          const p = entry(material, tx, ty);
-          const q = entry(material, tx + 1, ty);
-          const r = entry(material, tx, ty + 1);
-          const s = entry(material, tx + 1, ty + 1);
-          const w0 = (1 - fx) * (1 - fy) * lit;
-          const w1 = fx * (1 - fy) * lit;
-          const w2 = (1 - fx) * fy * lit;
-          const w3 = fx * fy * lit;
-          tone[o] += table[p] * w0 + table[q] * w1 + table[r] * w2 + table[s] * w3 + dark[0] * dim + high[0] * flash;
-          tone[o + 1] += table[p + 1] * w0 + table[q + 1] * w1 + table[r + 1] * w2 + table[s + 1] * w3 + dark[1] * dim + high[1] * flash;
-          tone[o + 2] += table[p + 2] * w0 + table[q + 2] * w1 + table[r + 2] * w2 + table[s + 2] * w3 + dark[2] * dim + high[2] * flash;
-        }
-      };
-      // Sharp convex edges catch the light and creases lose it.
-      const bend = (i, x) => {
-        const back = x < step ? i : i - step; // The row ends at the axis.
-        if (kind[i] === GEM || Math.abs(depth[back] + depth[i + step] - 2 * depth[i]) + Math.abs(depth[i - below] + depth[i + below] - 2 * depth[i]) > 0.5) return 0;
-        return leftward[i + step] - leftward[back] + upward[i - below] - upward[i + below];
-      };
-      const inset = Math.ceil(step / 2);
-      for (let y = inset; y < height - inset; y++) {
-        for (let x = 0, a = y * 2 * across; x < half - inset; x++, a += 2) {
-          const b = a + 1;
-          const d = a + across;
-          const e = d + 1;
-          const covered = (kind[a] ? 1 : 0) + (kind[b] ? 1 : 0) + (kind[d] ? 1 : 0) + (kind[e] ? 1 : 0);
-          if (!covered) continue;
-          tone.fill(0);
-          // Inside a smooth surface one look at the room serves all four samples.
-          const calm = kind[a] === kind[e] && kind[b] === kind[d] && kind[a] === kind[b]
-            && Math.abs(leftward[a] - leftward[e]) + Math.abs(leftward[b] - leftward[d]) + Math.abs(upward[a] - upward[e]) + Math.abs(upward[b] - upward[d]) < 0.12
-            && Math.abs(depth[a] - depth[e]) + Math.abs(depth[b] - depth[d]) < 1;
-          for (let j = 0; j < (calm ? 1 : 4); j++) {
-            const o = (j < 2 ? a : d) + (j & 1);
-            if (!kind[o]) continue;
-            const z = depth[o];
-            const turn = bend(o, x * 2 + (j & 1));
-            const glint = turn > 0.25 ? Math.min(0.7, (turn - 0.25) * 0.9) : 0;
-            const shade = open(close, 0.34, 0.5, x * 2, y * 2, z) * open(wide, 0.11, 1.8, x * 2, y * 2, z) * (turn < -0.25 ? Math.max(0.55, 1 + (turn + 0.25) * 0.6) : 1);
-            const nx = calm ? (leftward[a] + leftward[b] + leftward[d] + leftward[e]) / 4 : leftward[o];
-            const ny = calm ? (upward[a] + upward[b] + upward[d] + upward[e]) / 4 : upward[o];
-            const share = calm ? 1 : 1 / covered;
-            add(kind[o] - 1, nx, ny, shade, glint, share);
-          }
-          const to = (y * width + half + x) * 4;
-          const mirror = (y * width + half - 1 - x) * 4;
-          for (let j = 0; j < 3; j++) {
-            data[to + j] = tone[j];
-            data[mirror + j] = tone[j + 3];
-          }
-          data[to + 3] = data[mirror + 3] = covered * 63.75;
-        }
-      }
-      return image;
-    }
+      // V-shaped shield: a bevelled frame around a pale field with golden hollows.
+      both(tone => {
+        fill('M-1 380 H150 C96 456 46 498 -1 522Z', tone(0.36));
+        fill('M176 356 C158 418 122 466 86 496 C56 520 26 542 -1 562 V512 C28 496 58 474 80 452 C108 424 138 394 176 356Z', tone(0.4));
+        fill('M176 356 C158 418 122 466 86 496 C56 520 26 542 -1 562 V541 C28 522 54 500 80 476 C116 442 148 404 176 356Z', tone(0.94));
+        fill('M48 438 C74 426 108 430 106 446 C102 468 84 490 66 490 C50 490 54 464 48 438Z', tone(0.24, golden));
+        fill('M70 440 C92 432 108 434 106 446 C102 468 84 490 66 490 C78 476 82 458 70 440Z', tone(0.7, golden));
+      });
 
-    // Units: the cup stands on y = 0; the dais goes down to 13.
-    function paintDais(ctx, step) {
-      const slab = (r0, y0, r1, y1) => ({ curve: [[r0, y0], [lerp(r0, r1, 0.33), lerp(y0, y1, 0.33)], [lerp(r0, r1, 0.67), lerp(y0, y1, 0.67)], [r1, y1]], material: stone });
-      halo(ctx, 0, 13, 46, c['tree-dark'], 0.75, 0.24);
+      // Crescent that holds the orb.
+      both(tone => {
+        fill('M86 178 C104 208 108 244 98 280 C86 324 48 352 -1 354 V258 C36 258 66 232 86 178Z', tone(0.5));
+        fill('M88 210 C98 240 95 270 82 294 C70 316 52 328 34 332 C34 308 42 292 56 276 C72 258 84 236 88 210Z', tone(0.3, golden));
+        fill('M88 210 C98 240 95 270 82 294 C70 316 52 328 34 332 C58 316 78 280 88 210Z', tone(0.72, golden));
+      });
+      fill('M-14 132 H14 L18 156 H-18Z', silver(0.7));
+      plate(0, 198, 62, 62, 0.2, 0.62);
+      plate(0, 198, 50, 50, 0.52, 0.98);
+      plate(0, 198, 38, 38, 0.04, 0.2);
+      plate(0, 198, 32, 32, 0.06, 0.36, blue);
+      plate(9, 187, 11, 8, 0.8, 0.95, blue);
+
+      // Hooded figure: shoulders, forearms that reach in to the sapphire, a deep hood over a shaded face.
+      both((tone, side) => {
+        fill('M-1 330 H54 C92 336 120 362 134 398 C144 424 152 452 152 478 C150 504 118 512 100 494 L34 424 H-1Z', tone(0.66));
+        fill('M-1 330 H54 C92 336 120 362 134 398 C142 419 149 441 151 462 C130 414 104 376 60 360 H-1Z', tone(0.96));
+        fill('M20 386 L52 388 L140 470 C156 492 128 516 104 500 L24 432Z', tone(0.8));
+        fill('M20 386 L52 388 L140 470 C143 474 145 478 145 482 L48 396 L20 394Z', tone(0.98));
+        fill('M22 418 L112 502 C109 502 106 501 104 500 L24 432Z', tone(0.3));
+        fill('M57 392 L66 401 L42 449 L31 439Z', tone(0.3));
+        fill('M-0.5 240 C28 246 50 284 62 316 C68 332 82 342 80 354 C54 356 24 372 -0.5 402Z', tone(0.98));
+        fill('M-0.5 240 C16 258 38 298 46 334 C34 350 14 368 -0.5 402Z', tone(side > 0 ? 0.6 : 0.4));
+      });
+      fill('M0 274 C20 284 36 308 39 334 C28 348 10 362 0 382 C-10 362 -28 348 -39 334 C-36 308 -20 284 0 274Z', silver(0));
+      fill('M-14 313 C-6 317 6 317 14 313 C13 328 8 332 6 346 C3 351 -3 351 -6 346 C-8 332 -13 328 -14 313Z', silver(0.22));
+      fill('M0 316 C6 316 10 315 14 313 C13 328 8 332 6 346 C4 349 2 350 0 350Z', silver(0.5));
+      sapphire(0, 430, 38);
+      if (night) for (const [y, r] of [[198, 110], [430, 100]]) halo(ctx, 0, y, r, c.core, 0.5);
+
+      // Collar with golden knobs, then the stem.
+      turned('M-1 618 H46 C44 650 38 668 36 694 H-1Z');
+      turned('M-1 572 H74 V590 H-1Z', 0.05);
+      turned('M-1 588 H84 C100 594 100 622 84 628 H-1Z', -0.12);
+      for (const [x, rx] of [[-90, 13], [90, 13], [-54, 17], [54, 17]]) {
+        plate(x, 607, rx + 4, 26, 0.3, 0.86);
+        plate(x, 607, rx - 3, 18, 0.24, 0.62, golden);
+      }
+      turned('M-1 756 H62 C84 790 104 814 104 838 H-1Z');
+      turned('M-1 698 H42 C44 726 50 744 60 760 H-1Z');
+      turned('M-1 688 H48 V702 H-1Z', 0.12);
+      turned('M-1 752 H64 V764 H-1Z', 0.12);
+      for (const [x, rx] of [[-42, 9], [42, 9], [0, 16]]) {
+        plate(x, 727, rx, 22, 0.2, 0.62, golden);
+        plate(x, 727, rx * 0.56, 14, 0.4, 0.9);
+      }
+      // Tiers of the foot below the band of gems.
+      turned('M-1 990 H116 C118 1006 126 1022 140 1036 H-1Z');
+      turned('M-1 944 H92 C94 966 102 980 114 994 H-1Z');
+      turned('M-1 902 H88 V948 H-1Z', -0.08);
+      turned('M-1 984 H120 V998 H-1Z', 0.12);
+      turned('M-1 938 H100 V950 H-1Z', 0.12);
+      turned('M-1 896 H104 V910 H-1Z', 0.12);
+      turned('M-1 830 H100 L112 858 L104 898 H-1Z', -0.06);
+      both(tone => fill('M-1 852 H30 L62 828 L112 846 L110 858 L64 842 L34 866 H-1Z', tone(0.8, golden)));
+      for (const way of [-1, 1]) sapphire(way * 66, 872, 20, 0.9);
+
+      // Pentagonal base: medallions on the front and on the two receding faces, over a plinth.
+      // What faces the viewer has one tone; only the receding faces differ from side to side.
+      both((tone, side) => {
+        fill('M-1 1018 H132 L188 1018 L156 1052 H-1Z', silver(0.5));
+        fill('M156 1052 L188 1018 C208 1060 218 1110 222 1150 L178 1226 L150 1090Z', tone(side > 0 ? 0.92 : 0.36));
+        ctx.save();
+        ctx.translate(195, 1122);
+        ctx.rotate(-0.08);
+        plate(0, 0, 25, 78, 0.36, 0.72);
+        plate(1, 0, 19, 60, 0.24, side > 0 ? 0.62 : 0.4, golden);
+        plate(2, 0, 13, 42, 0.3, side > 0 ? 0.62 : 0.44);
+        ctx.restore();
+        fill('M-1 1044 H158 L152 1080 H-1Z', silver(0.9));
+        fill('M-1 1080 H152 L180 1224 H-1Z', silver(0.62));
+        fill('M112 1080 H152 L180 1224 H138Z', silver(0.36));
+      });
       ctx.save();
-      ctx.scale(1, LOOK); // We look further down on this than on the battlefield's other rings.
-      revolve(ctx, [slab(35, 8, 34.6, 6.4), slab(34.6, 6.4, 31.6, 6.4), slab(31.6, 6.4, 31, 0.5), slab(31, 0.5, 30.4, 0), slab(30.4, 0, 12, 0)], step);
-      const hoop = (r, y, from, to) => Array.from({ length: 41 }, (_, i) => { const a = lerp(from, to, i / 40); return [Math.sin(a) * r, y + Math.cos(a) * r * TILT]; });
-      for (const [r, y, from, to] of [[31.1, 1.4, -1.5, 1.5], [31.6, 5.4, -1.5, 1.5], [31.3, 3.4, -1.35, -0.2], [31.3, 3.4, 0.2, 1.35]]) {
-        line(ctx, hoop(r, y + 0.2, from, to), rgb(c['stone-light'], 0.4), 0.18);
-        line(ctx, hoop(r, y, from, to), rgb(c['stone-dark'], 0.6), 0.2);
-      }
-      line(ctx, hoop(30.6, 0.1, -1.5, 1.5), rgb(c['stone-light'], 0.8), 0.2);
+      ctx.beginPath();
+      ctx.rect(-130, 1000, 260, 224);
+      ctx.clip();
+      for (const [r, low, high, metal] of [[124, 0.34, 0.86, silver], [102, 0.2, 0.56, golden], [78, 0.44, 0.76, silver], [60, 0.12, 0.34, silver]]) plate(0, 1146, r, r, low, high, metal);
       ctx.restore();
+      // The crest on the real cup: four petals of a tulip.
+      both((_, side) => fill('M-0.5 1186 V1144 L18 1106 C20 1122 17 1134 12 1144 L34 1126 C36 1148 24 1168 -0.5 1186Z', golden(side > 0 ? 0.86 : 0.4)));
+      both(tone => {
+        fill('M-1 1200 H20 L34 1226 H-1Z', silver(0.8));
+        fill('M-1 1220 H176 L240 1140 L246 1150 L182 1232 H-1Z', tone(0.98));
+        fill('M-1 1220 H178 L182 1232 H-1Z', silver(0.98));
+        fill('M-1 1231 H182 V1258 H-1Z', silver(0.6));
+        fill('M181 1231 L246 1149 V1174 L181 1258Z', tone(0.84));
+      });
+    }
+
+    // Round stage of dressed stone. Units: 1/92 of the cup's height, with the cup standing on y = 0.
+    function paintDais(ctx) {
+      const SQUASH = 0.21;
+      const random = seeded(29);
+      const rim = (r, y, a) => [Math.sin(a) * r, y + Math.cos(a) * r * SQUASH];
+      const oval = (r, y, color) => {
+        ctx.beginPath();
+        ctx.ellipse(0, y, r, r * SQUASH, 0, 0, TAU);
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      const lit = a => 0.42 + 0.42 * Math.sin(a - 0.12) + 0.1 * Math.cos(a);
+      // A course of blocks around the drum, each one flat and a little different.
+      const course = (r, top, bottom, blocks, turn, lift = 0) => {
+        for (let i = 0; i < blocks; i++) {
+          const [a, b] = [i, i + 1].map(k => clamp((k + turn) / blocks * Math.PI - Math.PI / 2, -Math.PI / 2, Math.PI / 2));
+          const quad = [rim(r, top, a), rim(r, top, b), rim(r, bottom, b), rim(r, bottom, a)];
+          const color = ramp('stone-dark', 'stone', 'stone-light', clamp(lit((a + b) / 2) + lift + (random() - 0.5) * 0.12));
+          ctx.lineWidth = 0.12;
+          ctx.strokeStyle = ctx.fillStyle = rgb(color);
+          ctx.beginPath();
+          quad.forEach(point => ctx.lineTo(...point));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (b < Math.PI / 2) line(ctx, [quad[1], quad[2]], rgb(c['stone-dark'], 0.5), 0.2);
+          line(ctx, [quad[3], quad[2]], rgb(c['stone-dark'], 0.55), 0.22);
+        }
+      };
+      const hoop = (r, y, height, color) => {
+        for (let i = 0; i < 40; i++) {
+          const [a, b] = [i, i + 1.05].map(k => k / 40 * Math.PI - Math.PI / 2);
+          shape(ctx, [rim(r, y, a), rim(r, y, b), rim(r, y + height, b), rim(r, y + height, a)], color(lit(a)));
+        }
+      };
+      const marble = v => rgb(ramp('stone-dark', 'stone', 'stone-light', clamp(v + 0.12)));
+
+      // Shade on the grass, falling away from the light.
+      halo(ctx, -3, 11.5, 50, c['tree-dark'], 0.9, 0.25);
+      oval(35.6, 11.6, rgb(c['tree-dark'], 0.55));
+      course(35, 8.4, 11, 26, 0.5);
+      oval(35, 8.4, marble(0.62));
+      oval(32.8, 8.2, rgb(c['stone-dark'], 0.55));
+      course(31.4, 4.6, 8, 20, 0);
+      course(31.4, 1.6, 4.6, 20, 0.5);
+      hoop(31.8, 0.9, 1, v => rgb(ramp('gold-dark', 'gold', 'gold-light', clamp(v))));
+      hoop(32.4, -0.6, 1.5, marble);
+      oval(32.4, -0.6, marble(0.74));
+      oval(29.6, -0.6, rgb(c.gold));
+      oval(29, -0.6, marble(0.6));
+      // The cup's own shadow, crisp on the top and to the left.
       ctx.save();
-      ctx.translate(-3.7, 9.6);
-      ctx.scale(3.6, 3.6);
+      ctx.beginPath();
+      ctx.ellipse(0, -0.6, 32.4, 32.4 * SQUASH, 0, 0, TAU);
+      ctx.clip();
+      shape(ctx, [[13, 2.8], [15, -3], [-22, -8], [-40, -4], [-36, 3.6], [-15, 3.6]], rgb(c['stone-dark'], 0.6));
+      ctx.restore();
+
+      // Name plate: gold on the crystal's deep blue.
+      const plaque = (x, top, bottom) => [rim(31.8, top, -x), rim(31.8, top, -x / 2), rim(31.8, top, 0), rim(31.8, top, x / 2), rim(31.8, top, x),
+        rim(31.8, bottom, x), rim(31.8, bottom, x / 2), rim(31.8, bottom, 0), rim(31.8, bottom, -x / 2), rim(31.8, bottom, -x)];
+      shape(ctx, plaque(0.3, 1.4, 8), rgb(c['gold-dark']));
+      shape(ctx, plaque(0.29, 1.4, 7.7), rgb(c.gold));
+      shape(ctx, plaque(0.27, 1.9, 7.2), rgb(mix(c['core-dark'], c['silver-dark'], 0.45)));
+      ctx.save();
+      ctx.translate(-3.3, 9.6);
+      ctx.scale(3.2, 3.2);
       ctx.lineJoin = 'round';
-      LETTERS.forEach(([x, path]) => {
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = rgb(c['gold-light']);
+      ctx.lineWidth = 0.15;
+      for (const [x, path] of LETTERS) {
         ctx.save();
         ctx.translate(x, 0);
-        for (const [dy, color, width] of [[0.05, rgb(c['stone-light'], 0.3), 0.15], [-0.03, rgb(c['stone-dark']), 0.17], [0, rgb(c.letter), 0.12]]) {
-          ctx.translate(0, dy);
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width;
-          ctx.stroke(path);
-          ctx.translate(0, -dy);
-        }
+        ctx.stroke(path);
         ctx.restore();
-      });
-      ctx.restore();
-      halo(ctx, 1.5, 0.8, 31, c['stone-dark'], 1, 0.22); // Contact shadow of the foot.
-    }
-    // `scale` is the number of pixels to a unit in the canvas behind ctx.
-    function paintCup(ctx, scale) {
-      paintDais(ctx, 2 / scale);
-      kept.model ??= buildCup();
-      const width = Math.ceil(30 * scale) * 2;
-      const foot = Math.round(101 * scale);
-      // The last two pictures are kept, so that a change of skin or a switch between light and dark
-      // and back need not work them out again.
-      const key = `${scale} ${JSON.stringify(c)}`;
-      if (!kept.cups.has(key)) {
-        const image = render(kept.model, width, Math.ceil(107 * scale), scale, foot);
-        if (kept.cups.size > 1) kept.cups.delete(kept.cups.keys().next().value);
-        kept.cups.set(key, layer(width, image.height, 1, l => l.putImageData(image, 0, 0)));
       }
-      // Pixel on pixel, so nothing blurs the edges.
-      const { e, f } = ctx.getTransform();
-      ctx.setTransform(1, 0, 0, 1, Math.round(e) - width / 2, Math.round(f) - foot);
-      ctx.drawImage(kept.cups.get(key), 0, 0);
+      ctx.restore();
+    }
+    function paintCup(ctx) {
+      paintDais(ctx);
+      const unit = 92 / 1126; // The trophy is drawn 1126 high.
+      ctx.scale(unit, unit);
+      ctx.translate(0, 34 - 1258);
+      drawTrophy(ctx);
+    }
+
+    // The official Worlds emblem, unchanged, tinted from its own alpha.
+    function tintEmblem() {
+      const size = Math.round(place.emblem.size * (devicePixelRatio || 1));
+      return layer(size, size, 1, l => {
+        l.imageSmoothingQuality = 'high';
+        l.drawImage(emblem, 0, 0, size, size);
+        l.globalCompositeOperation = 'source-in';
+        l.fillStyle = linear(l, 0, size * 0.14, 0, size * 0.9, night ? [[0, c['gold-light']], [1, c['core-light']]] : [[0.2, c['silver-light']], [1, mix(c.beam, c['gold-light'], 0.7)]]);
+        l.fillRect(0, 0, size, size);
+      });
     }
 
     // Ring of invented signs, laid on the ground.
@@ -1847,10 +1436,11 @@ SearcherSkins.define('worlds', {
         cup: layer(100 * cup.s, 132 * cup.s, fine, l => {
           l.scale(cup.s, cup.s);
           l.translate(50, 106);
-          if (cup.s) paintCup(l, cup.s * fine);
+          if (cup.s) paintCup(l);
         }),
         crystal: layer(24 * nexus.s, 48 * nexus.s, fine, l => { l.scale(nexus.s, nexus.s); if (nexus.s) crystal(l, 12, 24, 15, 44); }),
         mote: layer(24, 24, 1, l => { halo(l, 12, 12, 12, c.mote, 0.9); halo(l, 12, 12, 5, c['core-light'], 1); }),
+        haze: layer(128, 128, 1, l => halo(l, 64, 64, 64, c.core, 1)),
         glow: layer(128, 128, 1, l => halo(l, 64, 64, 64, night ? c.core : c['core-light'], 1)),
       };
     }
@@ -1858,6 +1448,7 @@ SearcherSkins.define('worlds', {
     // ---- Moving parts ----
 
     const progress = SearcherSkins.opening();
+    let arrived = null;  // When the lanes reached the cup.
     // Particles are functions of time, so any single frame is complete.
     const randomMote = seeded(8);
     const motes = Array.from({ length: 46 }, (_, i) => ({ from: i % 3, seed: randomMote(), x: randomMote() * 2 - 1, r: 0.7 + randomMote() ** 2 * 1.5, speed: 0.05 + randomMote() * 0.06, phase: randomMote() * TAU }));
@@ -1885,8 +1476,8 @@ SearcherSkins.define('worlds', {
       const height = ground * 1.12;
       if (night) ctx.globalCompositeOperation = 'lighter';
       const right = W - side * 0.45;
-      const left = box.left * 0.5;
-      for (const [x, lean, sway, alpha] of [[right, -0.52, 0.06, 0.5], [right, -0.2, 0.05, 0.62], [right, 0.12, 0.05, 0.6], [right, 0.4, 0.06, 0.45], [left, 0.44, 0.06, 0.26], [left, 0.14, 0.05, 0.22], [left, -0.2, 0.05, 0.2]]) {
+      const left = box.left * 0.44; // Behind the keep, up to the emblem.
+      for (const [x, lean, sway, alpha] of [[right, -0.52, 0.06, 0.5], [right, -0.2, 0.05, 0.62], [right, 0.12, 0.05, 0.6], [right, 0.4, 0.06, 0.45], [left, 0.34, 0.06, 0.38], [left, 0.03, 0.04, 0.55], [left, -0.27, 0.05, 0.36]]) {
         ctx.save();
         ctx.translate(x, cup.y - H * 0.06);
         ctx.rotate(lean + Math.sin(t * 0.17 + lean * 9) * sway);
@@ -1895,6 +1486,18 @@ SearcherSkins.define('worlds', {
         ctx.restore();
       }
       ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+    // Light thrown on the haze: a soft glow, then the emblem, breathing slowly.
+    function drawEmblem(ctx, t, part) {
+      if (!place.emblem || !emblem) return;
+      art.emblem ??= tintEmblem();
+      const { x, y, size } = place.emblem;
+      const alpha = part * (still.matches ? 1 : smooth(0, 350, performance.now() - emblemAt)) * (0.95 + 0.05 * Math.sin(t * 0.7));
+      ctx.globalAlpha = alpha * (night ? 0.45 : 0.55);
+      ctx.drawImage(art.haze, x - size * 0.75, y - size * 0.75, size * 1.5, size * 1.5);
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.drawImage(art.emblem, x - size / 2, y - size / 2 - size * 0.018, size, size);
       ctx.globalAlpha = 1;
     }
     function drawLanes(ctx, t, part) {
@@ -1910,13 +1513,15 @@ SearcherSkins.define('worlds', {
           ctx.stroke(lane.path);
         }
         if (part < 1) continue;
-        // Waves of light walk toward the cup.
+        // Waves of light walk toward the cup. They fade in once the lanes are drawn.
+        arrived ??= performance.now();
+        const waves = still.matches ? 1 : smooth(0, 500, performance.now() - arrived);
         const gap = lane.length / 4;
         ctx.strokeStyle = night ? '#fff' : rgb(c['core-light']);
         for (const [length, width, alpha] of [[26, 2.6, 0.45], [9, 3.6, 0.95]]) {
           ctx.setLineDash([length * size, gap - length * size]);
           ctx.lineDashOffset = -(t * 26 * size + i * gap * 0.37 + (26 - length) * size);
-          ctx.globalAlpha = alpha;
+          ctx.globalAlpha = alpha * waves;
           ctx.lineWidth = Math.max(1, width * size);
           ctx.stroke(lane.path);
         }
@@ -1932,11 +1537,11 @@ SearcherSkins.define('worlds', {
       // A star of light visits the fins and jewels in turn.
       const turn = still.matches ? 1.5 : t / 3.2;
       const flare = Math.sin(wrapUnit(turn) * Math.PI) ** 3 * part;
-      const [dx, dy] = [[-25.4, 90], [-15.8, 98.2], [-1.4, 94.2], [15.8, 98.2], [25.4, 90]][Math.floor(turn) % 5];
+      const [dx, dy] = [[-14.5, 87.8], [0.8, 84.6], [14.5, 87.8], [21.7, 79.4], [0, 65]][Math.floor(turn) % 5];
       const long = 6.5 * s * flare;
       const thin = 0.42 * s * flare;
       ctx.globalAlpha = flare * 0.95;
-      ctx.fillStyle = rgb(c.key);
+      ctx.fillStyle = rgb(c['silver-light']);
       ctx.beginPath();
       [[0, -long], [thin, -thin], [long, 0], [thin, thin], [0, long], [-thin, thin], [-long, 0], [-thin, -thin]].forEach(([px, py]) => ctx.lineTo(x + dx * s + px, y - dy * s + py));
       ctx.fill();
@@ -1985,30 +1590,44 @@ SearcherSkins.define('worlds', {
       ctx.globalAlpha = 1;
     }
 
-    return SearcherSkins.canvasLayer({
-      fps: 75,
-      resize,
-      colors: readColors,
-      draw(ctx, t) {
-        if (pending && (!art || still.matches || performance.now() - pending.at > 160)) layout(pending.width, pending.height);
-        if (!W || !H) return; // Nothing to paint, and shares of the size would divide by zero.
-        art ??= paintArt(ctx);
-        ctx.save();
-        if (pending) ctx.scale(pending.width / W, pending.height / H);
-        const part = progress();
-        const { cup, nexus } = place;
-        ctx.drawImage(art.sky, 0, 0, W, H);
-        drawBeams(ctx, t);
-        ctx.drawImage(art.land, 0, art.top, W, H - art.top);
-        drawRing(ctx, nexus.x, nexus.y, nexus.s * 38, t * 0.05, 0.3, 0.5, part);
-        drawRing(ctx, cup.x, cup.y + cup.s * 12, cup.s * 44, -t * 0.04, 0.2, 0.55, part);
-        drawLanes(ctx, t, part);
-        drawNexus(ctx, t, part);
-        drawConfetti(ctx, t, part); // Behind the cup, so nothing dirties its metal.
-        drawCup(ctx, t, part);
-        drawMotes(ctx, t, part);
-        ctx.restore();
-      },
-    });
+    let last = null; // The latest context and time, to redraw a still picture.
+    function draw(ctx, t) {
+      last = { ctx, t };
+      if (pending && (!art || still.matches || performance.now() - pending.at > 160)) layout(pending.width, pending.height);
+      if (!W || !H) return; // Nothing to paint, and shares of the size would divide by zero.
+      art ??= paintArt(ctx);
+      ctx.save();
+      if (pending) ctx.scale(pending.width / W, pending.height / H);
+      const part = progress();
+      const { cup, nexus } = place;
+      ctx.drawImage(art.sky, 0, 0, W, H);
+      drawBeams(ctx, t);
+      drawEmblem(ctx, t, part);
+      ctx.drawImage(art.land, 0, art.top, W, H - art.top);
+      drawRing(ctx, nexus.x, nexus.y, nexus.s * 38, t * 0.05, 0.3, 0.5, part);
+      drawRing(ctx, cup.x, cup.y + cup.s * 11, cup.s * 44, -t * 0.04, 0.23, 0.55, part);
+      drawLanes(ctx, t, part);
+      drawNexus(ctx, t, part);
+      drawConfetti(ctx, t, part); // Behind the cup, so nothing dirties its metal.
+      drawCup(ctx, t, part);
+      drawMotes(ctx, t, part);
+      ctx.restore();
+    }
+
+    let mounted = true;
+    const picture = new Image();
+    picture.src = 'icons/worlds.png';
+    picture.decode().then(() => {
+      if (!mounted) return;
+      emblem = picture;
+      emblemAt = performance.now();
+      // With reduced motion no further frame would come.
+      if (still.matches && last) draw(last.ctx, last.t);
+    }, () => {}); // Without the file the scene is simply complete without it.
+    const remove = SearcherSkins.canvasLayer({ fps: 75, resize, colors: readColors, draw });
+    return () => {
+      mounted = false;
+      remove();
+    };
   },
 });

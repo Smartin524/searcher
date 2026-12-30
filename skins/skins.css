@@ -726,22 +726,19 @@
   --wl-gold-light: 255 244 206;
   --wl-gold: 218 174 92;
   --wl-gold-dark: 132 88 36;
-  --wl-metal-low: 20 27 42;
-  --wl-metal-high: 250 252 255;
-  --wl-metal-sky: 140 153 176;
-  --wl-key: 255 250 234;
-  --wl-rim: 255 240 214;
+  --wl-silver-light: 252 253 252;
+  --wl-silver: 194 207 222;
+  --wl-silver-shade: 128 150 178;
+  --wl-silver-dark: 62 82 114;
   --wl-core-light: 226 250 255;
   --wl-core: 44 156 230;
   --wl-core-dark: 16 82 168;
-  --wl-enamel: 26 74 184;
-  --wl-enamel-light: 92 156 244;
-  --wl-enamel-dark: 14 34 112;
   --wl-ring: 168 122 48;
   --wl-lane: 28 132 214;
   --wl-mote: 30 128 208;
-  --wl-letter: 122 80 30;
 }
+/* The corner is grass here: muted text would sink into it. */
+:root[data-skin="worlds"] #skin-button { color: var(--text); }
 @media (prefers-color-scheme: dark) {
   :root[data-skin="worlds"] {
     --background: #0a1a33;
@@ -794,21 +791,16 @@
     --wl-gold-light: 255 238 184;
     --wl-gold: 214 166 82;
     --wl-gold-dark: 84 52 24;
-    --wl-metal-low: 7 11 24;
-    --wl-metal-high: 252 249 244;
-    --wl-metal-sky: 122 136 166;
-    --wl-key: 255 248 228;
-    --wl-rim: 128 214 255;
+    --wl-silver-light: 226 235 240;
+    --wl-silver: 138 168 192;
+    --wl-silver-shade: 68 104 138;
+    --wl-silver-dark: 23 49 82;
     --wl-core-light: 220 251 255;
     --wl-core: 58 184 255;
     --wl-core-dark: 12 70 168;
-    --wl-enamel: 24 74 196;
-    --wl-enamel-light: 106 176 255;
-    --wl-enamel-dark: 10 26 96;
     --wl-ring: 226 190 116;
     --wl-lane: 92 206 255;
     --wl-mote: 136 224 255;
-    --wl-letter: 255 226 156;
   }
 }
 
@@ -945,134 +937,6 @@
     --hw-leaf-3: #6d2f43;
     --hw-bat: #100d22;
     --hw-ghost: #e4e8ff;
-  }
-}
-
-/* Spring Festival: southern lion dance. --lion-* colors are read by skins/spring-lion.js
-   and must be six-digit hex: the script appends alpha to them. */
-:root[data-skin="spring-lion"] {
-  --background: #f6e8c8;
-  --text: #45201c;
-  --muted: #85635a;
-  --border: #e7d3b4;
-  --focus: #167f80;
-  --surface: #fffaeedb;
-  --surface-hover: #fffdf6f2;
-  --surface-border: #ffffffde;
-  --menu: #fffaf0;
-  --bar: #fbf3e1e0;
-  --hover: #167f8016;
-  --shadow: 0 8px 26px #6b2c1826, inset 0 1px 0 #ffffff99;
-  --glow-blue: transparent;
-  --glow-pearl: transparent;
-  --glow-corner: transparent;
-  --lion-night: 0;
-  /* Costume and props. */
-  --lion-ink: #46141c;
-  --lion-red: #e23a26;
-  --lion-red-lt: #ff7048;
-  --lion-red-dk: #a81c22;
-  --lion-teal: #1c9391;
-  --lion-teal-lt: #55c7b8;
-  --lion-teal-dk: #0f5f6b;
-  --lion-gold: #f6ae2f;
-  --lion-gold-lt: #ffdc7a;
-  --lion-gold-dk: #c9701c;
-  --lion-cream: #fff8e6;
-  --lion-cream-dk: #efcf9e;
-  --lion-mouth: #6d0f1e;
-  --lion-leaf: #6db544;
-  --lion-leaf-lt: #bfe06c;
-  --lion-leaf-dk: #2f7a3c;
-  /* Town. */
-  --lion-sky-top: #7fcac4;
-  --lion-sky-mid: #cfe8d2;
-  --lion-sky-low: #ffe9b8;
-  --lion-ray: #fff8dc;
-  --lion-haze: #ffeec4;
-  --lion-cloud: #fffaea;
-  --lion-cloud-low: #f7dcaa;
-  --lion-cloud-line: #4ba6a0;
-  --lion-wall-a: #f2c98f;
-  --lion-wall-b: #a9d3c6;
-  --lion-wall-c: #f3b59a;
-  --lion-wall-shade: #a65a48;
-  --lion-trim: #fff4da;
-  --lion-shutter: #2f8b86;
-  --lion-glass: #58757a;
-  --lion-glass-hot: #f9d98c;
-  --lion-inside: #6b2f30;
-  --lion-inside-low: #b96a48;
-  --lion-line: #7a3c36;
-  --lion-stone: #efd7ad;
-  --lion-stone-low: #d9a878;
-  --lion-stone-line: #b57f59;
-  --lion-gate: #dd6a4c;
-  --lion-gate-dk: #b84a3c;
-  --lion-tile: #3f9a94;
-  --lion-tile-dk: #2a7478;
-  --lion-shadow: #7a3226;
-  --lion-light: #ffd36b;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-skin="spring-lion"] {
-    --background: #11183a;
-    --text: #fdefd6;
-    --muted: #b9a9b4;
-    --border: #41406a;
-    --focus: #ffc45e;
-    --surface: #1c2350dc;
-    --surface-hover: #28305fee;
-    --surface-border: #ffdf9e24;
-    --menu: #1a2048;
-    --bar: #10163ade;
-    --hover: #ffc45e1f;
-    --shadow: 0 8px 26px #04061a5c, inset 0 1px 0 #ffe7b00d;
-    --lion-night: 1;
-    --lion-ink: #250a1c;
-    --lion-red: #d8321f;
-    --lion-red-lt: #ff7a3f;
-    --lion-red-dk: #7f1326;
-    --lion-teal: #14807f;
-    --lion-teal-lt: #48c0a8;
-    --lion-teal-dk: #0b4258;
-    --lion-gold: #f0a02a;
-    --lion-gold-lt: #ffe08a;
-    --lion-gold-dk: #a9521c;
-    --lion-cream: #ffeccb;
-    --lion-cream-dk: #cf9a78;
-    --lion-mouth: #4a0a1c;
-    --lion-leaf: #4f9a42;
-    --lion-leaf-lt: #aed761;
-    --lion-leaf-dk: #1c5637;
-    --lion-sky-top: #0a1033;
-    --lion-sky-mid: #1d2057;
-    --lion-sky-low: #7b3353;
-    --lion-ray: #ff9e5e;
-    --lion-haze: #a8484f;
-    --lion-cloud: #343a78;
-    --lion-cloud-low: #1d2253;
-    --lion-cloud-line: #7f6fa8;
-    --lion-wall-a: #6b3a52;
-    --lion-wall-b: #2c4a6b;
-    --lion-wall-c: #713448;
-    --lion-wall-shade: #141338;
-    --lion-trim: #a8697a;
-    --lion-shutter: #17565f;
-    --lion-glass: #ffb84f;
-    --lion-glass-hot: #ffedae;
-    --lion-inside: #8a3222;
-    --lion-inside-low: #ffb457;
-    --lion-line: #1c1236;
-    --lion-stone: #6a3b56;
-    --lion-stone-low: #231d48;
-    --lion-stone-line: #1f1840;
-    --lion-gate: #8d2c3f;
-    --lion-gate-dk: #561c3a;
-    --lion-tile: #1f4f6a;
-    --lion-tile-dk: #14304f;
-    --lion-shadow: #0b0a28;
-    --lion-light: #ffb347;
   }
 }
 
@@ -1340,6 +1204,694 @@
   }
 }
 
+/* Cherry blossom in loose watercolor on white paper; in dark mode the paper is flooded
+   with indigo. --sk-* pigments are read by skins/sakura.js. Each pigment has a thin
+   tone and a "-deep" one, for where it pools. */
+:root[data-skin="sakura"] {
+  --background: #fcfaf6;
+  --text: #3b3340;
+  --muted: #776673;
+  --border: #ecdcdf;
+  --focus: #c9607d;
+  --surface: #fffdfbd1;
+  --surface-hover: #fffffff0;
+  --surface-border: #f0dfe2;
+  --menu: #fffcfa;
+  --bar: #fdf8f5d9;
+  --hover: #d8708c17;
+  --shadow: 0 6px 24px #8a566618, inset 0 1px 0 #ffffff99;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --sk-night: 0;
+  --sk-paper: #fdfbf7;
+  --sk-tooth: #6d6072;
+  --sk-pencil: #6b6470;
+  --sk-sky: #b5d8e6;
+  --sk-sky-deep: #6fa9c6;
+  --sk-blush: #f8d3d6;
+  --sk-blush-deep: #e79fae;
+  --sk-warm: #fbe6c3;
+  --sk-warm-deep: #f1c48e;
+  --sk-hill: #b9cbdc;
+  --sk-hill-deep: #7f97b8;
+  --sk-tree: #f6c6d0;
+  --sk-tree-deep: #d8728f;
+  --sk-green: #c3d08f;
+  --sk-green-deep: #6f8f4d;
+  --sk-water: #aed3de;
+  --sk-water-deep: #5b98b2;
+  --sk-bark: #a08781;
+  --sk-bark-deep: #4c3a44;
+  --sk-body: #fffafa;
+  --sk-body-deep: #fdeef0;
+  --sk-petal: #fbdce1;
+  --sk-petal-deep: #ec9db0;
+  --sk-shade: #f3b3c2;
+  --sk-shade-deep: #d4688a;
+  --sk-heart: #d9527a;
+  --sk-heart-deep: #a52a55;
+  --sk-leaf: #c79a78;
+  --sk-leaf-deep: #7d6a3c;
+  --sk-anther: #d99a3c;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="sakura"] {
+    --background: #1b1d40;
+    --text: #f5ebf2;
+    --muted: #b9abc6;
+    --border: #4a426c;
+    --focus: #f2a3b8;
+    --surface: #25244bd1;
+    --surface-hover: #322f5ce6;
+    --surface-border: #f3cfe31f;
+    --menu: #25244a;
+    --bar: #1a1b3cd9;
+    --hover: #f2a3b81a;
+    --shadow: 0 8px 24px #0a081c40, inset 0 1px 0 #ffe3f00d;
+    --sk-night: 1;
+    --sk-paper: #3b3d72;
+    --sk-tooth: #0d0c26;
+    --sk-pencil: #7672ae;
+    --sk-sky: #303c7a;
+    --sk-sky-deep: #11153a;
+    --sk-blush: #6b4a8c;
+    --sk-blush-deep: #3f2a63;
+    --sk-warm: #e08f86;
+    --sk-warm-deep: #ffc591;
+    --sk-hill: #2c3468;
+    --sk-hill-deep: #171b41;
+    --sk-tree: #c587a6;
+    --sk-tree-deep: #8a5488;
+    --sk-green: #2b4757;
+    --sk-green-deep: #13213a;
+    --sk-water: #39447f;
+    --sk-water-deep: #11163a;
+    --sk-bark: #4a3654;
+    --sk-bark-deep: #130f28;
+    --sk-body: #c990b2;
+    --sk-body-deep: #b27aa6;
+    --sk-petal: #f0bfd2;
+    --sk-petal-deep: #c27fa8;
+    --sk-shade: #ffd0d3;
+    --sk-shade-deep: #ff9fb0;
+    --sk-heart: #c04f80;
+    --sk-heart-deep: #8c2f66;
+    --sk-leaf: #8a5f63;
+    --sk-leaf-deep: #4a3548;
+    --sk-anther: #ffd58a;
+  }
+}
+
+/* High summer by the sea, as an airbrushed record sleeve: a white house and a pool at blazing
+   noon, and the same terrace at dusk with fireworks in dark mode.
+   --su-* colors are read by skins/summer.js. */
+:root[data-skin="summer"] {
+  --background: #2f8be0;
+  --text: #0e2a55;
+  --muted: #56709a;
+  --border: #c5d8ee;
+  --focus: #ff6f93;
+  --surface: #ffffffde;
+  --surface-hover: #fffffff2;
+  --surface-border: #fffffff0;
+  --menu: #f8fcff;
+  --bar: #eef7ffe0;
+  --hover: #1573d61a;
+  --shadow: 0 10px 28px #06296326, inset 0 1px 0 #ffffffb0;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --su-night: 0;
+  --su-sky-top: #0a3fa8;
+  --su-sky-high: #1663cf;
+  --su-sky-low: #4aa9ee;
+  --su-sky-horizon: #c4effa;
+  --su-cloud-lit: #ffffff;
+  --su-cloud: #edf5fd;
+  --su-cloud-shade: #a3c3ec;
+  --su-cloud-deep: #7ba4e0;
+  --su-cloud-warm: #ffe3e2;
+  --su-sea-far: #0b4fb4;
+  --su-sea: #0f79cf;
+  --su-sea-near: #22a9d8;
+  --su-glint: #ffffff;
+  --su-wall-far: #ffffff;
+  --su-wall: #fff8f0;
+  --su-wall-edge: #ffffff;
+  --su-soffit: #7f9be2;
+  --su-shadow: #8fa8ea;
+  --su-shadow-deep: #5f7bcf;
+  --su-glass: #0d4aa6;
+  --su-glass-light: #58b4ec;
+  --su-lamp: #ffffff;
+  --su-lamp-far: #ffffff;
+  --su-frame: #ffffff;
+  --su-deck-far: #fff7ee;
+  --su-deck: #ffedda;
+  --su-joint: #e9d3c6;
+  --su-coping: #ffffff;
+  --su-pool-far: #1fb9dd;
+  --su-pool: #0fc3d4;
+  --su-pool-near: #0aa9cd;
+  --su-pool-light: #b9fbf1;
+  --su-pool-shade: #0779b4;
+  --su-pool-glint: #ffffff;
+  --su-tile: #0a8cc0;
+  --su-leaf-light: #a5dd52;
+  --su-leaf: #2ba862;
+  --su-leaf-dark: #0b6a5c;
+  --su-leaf-deep: #084a55;
+  --su-trunk-light: #ffd9b0;
+  --su-trunk: #cf8f6c;
+  --su-trunk-dark: #7d5570;
+  --su-canopy: #ff5f8a;
+  --su-canopy-light: #ff8fac;
+  --su-canopy-dark: #d43a74;
+  --su-white: #ffffff;
+  --su-white-shade: #b9c9f2;
+  --su-cushion: #ffd84a;
+  --su-cushion-dark: #f0a23c;
+  --su-soda: #ff4f5e;
+  --su-chrome: #ffffff;
+  --su-chrome-dark: #4d73b8;
+  --su-spark-1: #ffffff;
+  --su-spark-2: #ffffff;
+  --su-spark-3: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="summer"] {
+    --background: #2a1458;
+    --text: #fbeefc;
+    --muted: #c3a9da;
+    --border: #6a4490;
+    --focus: #ff7fb0;
+    --surface: #23124ed6;
+    --surface-hover: #331b66e6;
+    --surface-border: #ff9fd038;
+    --menu: #28155a;
+    --bar: #1b0e42e0;
+    --hover: #ff7fb026;
+    --shadow: 0 10px 30px #0a042450, inset 0 1px 0 #ffb0e014;
+    --su-night: 1;
+    --su-sky-top: #120a3c;
+    --su-sky-high: #3a1470;
+    --su-sky-low: #b5287f;
+    --su-sky-horizon: #ff9a76;
+    --su-cloud-lit: #ffa3a6;
+    --su-cloud: #cf5a9c;
+    --su-cloud-shade: #7a2f92;
+    --su-cloud-deep: #451a78;
+    --su-cloud-warm: #ffb58a;
+    --su-sea-far: #7a2a86;
+    --su-sea: #3c1a70;
+    --su-sea-near: #1f1158;
+    --su-glint: #ffc08e;
+    --su-wall-far: #a34a9c;
+    --su-wall: #5b2c86;
+    --su-wall-edge: #c662a6;
+    --su-soffit: #2a1560;
+    --su-shadow: #3f1f72;
+    --su-shadow-deep: #26124f;
+    --su-glass: #ff9d4f;
+    --su-glass-light: #ffe3a0;
+    --su-lamp: #ff9a72;
+    --su-lamp-far: #a8408f;
+    --su-frame: #3a1a66;
+    --su-deck-far: #8b3f96;
+    --su-deck: #3b2074;
+    --su-joint: #2c1762;
+    --su-coping: #a06ac8;
+    --su-pool-far: #1f9fc9;
+    --su-pool: #12b9d0;
+    --su-pool-near: #0b6fb4;
+    --su-pool-light: #b4fff0;
+    --su-pool-shade: #0b4a94;
+    --su-pool-glint: #ffc6dd;
+    --su-tile: #0d5fa6;
+    --su-leaf-light: #6a2380;
+    --su-leaf: #29104f;
+    --su-leaf-dark: #1b0b40;
+    --su-leaf-deep: #130733;
+    --su-trunk-light: #b03d8c;
+    --su-trunk: #35155c;
+    --su-trunk-dark: #1a0a3e;
+    --su-canopy: #a32a78;
+    --su-canopy-light: #cf3f88;
+    --su-canopy-dark: #5f1c66;
+    --su-white: #b678c6;
+    --su-white-shade: #54307f;
+    --su-cushion: #c05a8c;
+    --su-cushion-dark: #6f2c74;
+    --su-soda: #ff5f7a;
+    --su-chrome: #ffb4c8;
+    --su-chrome-dark: #3b2072;
+    --su-spark-1: #ffe2a8;
+    --su-spark-2: #ff9fd0;
+    --su-spark-3: #8fe8ff;
+  }
+}
+
+/* Mid-Autumn Festival: a Song-dynasty blue-green landscape (青绿山水). Azurite and malachite
+   on honey-coloured silk, and gold line on indigo-dyed silk in dark mode.
+   --ma-* colors are read by skins/midautumn.js; glow and wash are bare RGB channels. */
+:root[data-skin="midautumn"] {
+  --background: #e3cc9d;
+  --text: #33291d;
+  --muted: #7b6a4f;
+  --border: #dbc8a2;
+  --focus: #a8432f;
+  --surface: #fcf5e4d9;
+  --surface-hover: #fffbf1f2;
+  --surface-border: #fff6e0d9;
+  --menu: #fbf4e4;
+  --bar: #f1e2c2dc;
+  --hover: #2f6f7414;
+  --shadow: 0 6px 24px #5a3e1826, inset 0 1px 0 #ffffff99;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --ma-night: 0;
+  --ma-silk-top: #d3b783;
+  --ma-silk: #e4cd9e;
+  --ma-silk-low: #ecd9b0;
+  --ma-stain: #8a6230;
+  --ma-mist: #efdfba;
+  --ma-veil: #e9d3a2;
+  --ma-moon: #fffaea;
+  --ma-moon-low: #f8e8c2;
+  --ma-moon-mark: #d3b67c;
+  --ma-glow: 255 246 214;
+  --ma-wash: 122 92 52;
+  --ma-azurite-deep: #1d4c80;
+  --ma-azurite: #2f72a6;
+  --ma-malachite: #3f9488;
+  --ma-malachite-light: #86b492;
+  --ma-ochre: #cda467;
+  --ma-foot: #e6cf9f;
+  --ma-far: #7fa3a4;
+  --ma-ink: #2d2a26;
+  --ma-cun: #1f3f4a;
+  --ma-moss: #173f3d;
+  --ma-gold: #d9a63f;
+  --ma-gold-light: #f6d98a;
+  --ma-water: #7fa79c;
+  --ma-water-line: #4c5f58;
+  --ma-path: #fff8df;
+  --ma-leaf: #2f6b56;
+  --ma-leaf-light: #6f9d72;
+  --ma-bark: #5b4229;
+  --ma-floret: #eda52a;
+  --ma-floret-light: #ffd976;
+  --ma-red: #b23a28;
+  --ma-wood: #8a5a34;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="midautumn"] {
+    --background: #101d3a;
+    --text: #f1e8d2;
+    --muted: #a9aeb6;
+    --border: #3b4c6c;
+    --focus: #dcb05a;
+    --surface: #14233fd9;
+    --surface-hover: #1c2e4eeb;
+    --surface-border: #e9c87a24;
+    --menu: #162543;
+    --bar: #0f1b36e0;
+    --hover: #dcb05a1f;
+    --shadow: 0 8px 24px #050b1a4d, inset 0 1px 0 #ffe9b00d;
+    --ma-night: 1;
+    --ma-silk-top: #0c1530;
+    --ma-silk: #14264a;
+    --ma-silk-low: #203a5e;
+    --ma-stain: #050a1c;
+    --ma-mist: #2a4768;
+    --ma-veil: #d8bd84;
+    --ma-moon: #fff8e2;
+    --ma-moon-low: #f6dfa8;
+    --ma-moon-mark: #cfac6c;
+    --ma-glow: 246 218 150;
+    --ma-wash: 5 10 28;
+    --ma-azurite-deep: #0d2a4e;
+    --ma-azurite: #174a72;
+    --ma-malachite: #1d5b63;
+    --ma-malachite-light: #2f6d6c;
+    --ma-ochre: #2c5263;
+    --ma-foot: #1f4559;
+    --ma-far: #23456a;
+    --ma-ink: #060d1e;
+    --ma-cun: #071a30;
+    --ma-moss: #071f2b;
+    --ma-gold: #cf9f45;
+    --ma-gold-light: #ffe1a0;
+    --ma-water: #17355a;
+    --ma-water-line: #8a8f7c;
+    --ma-path: #ffe9b4;
+    --ma-leaf: #1f5550;
+    --ma-leaf-light: #4b8574;
+    --ma-bark: #4a3d3a;
+    --ma-floret: #efb040;
+    --ma-floret-light: #ffe6a0;
+    --ma-red: #b5402e;
+    --ma-wood: #7b5a3f;
+  }
+}
+
+/* League of Legends MSI 2027: cool paper grey, ink, signal red and one stroke of acid yellow;
+   near-black and blood red in dark mode. --msi-* colors are read by skins/msi.js. */
+:root[data-skin="msi"] {
+  --background: #d8d8d8;
+  --text: #161616;
+  --muted: #5c5c5c;
+  --border: #cdcdcd;
+  --focus: #d92415;
+  --surface: #f2f2f2f5;
+  --surface-hover: #ffffff;
+  --surface-border: #1616162e;
+  --menu: #f4f4f4;
+  --bar: #e0e0e0eb;
+  --hover: #16161614;
+  --shadow: 0 2px 0 #1616161f, 0 10px 28px #16161624;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --msi-paper: #d8d8d8;
+  --msi-scratch: #f3f3f3;
+  --msi-ink: #161616;
+  --msi-crack: #f5321f;
+  --msi-core: #f5321f;
+  --msi-type: #161616;
+  --msi-disc: #161616;
+  --msi-shard: #161616;
+  --msi-emblem: #f5321f;
+  --msi-marker: #eaff1f;
+  --msi-on-marker: #161616;
+}
+:root[data-skin="msi"] #skin-button { color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="msi"] {
+    --background: #0e0e0f;
+    --text: #f1ede6;
+    --muted: #a19d97;
+    --border: #353435;
+    --focus: #ff4a36;
+    --surface: #1b1b1cf2;
+    --surface-hover: #252526;
+    --surface-border: #f1ede624;
+    --menu: #1d1d1e;
+    --bar: #141415e6;
+    --hover: #f1ede617;
+    --shadow: 0 10px 28px #00000080;
+    --msi-paper: #0e0e0f;
+    --msi-scratch: #3a3a3b;
+    --msi-ink: #380d0a;
+    --msi-crack: #7a1d15;
+    --msi-core: #e02c1c;
+    --msi-type: #ebe7df;
+    --msi-disc: #0e0e0f;
+    --msi-shard: #4a100b;
+    --msi-emblem: #f1ede6;
+  }
+}
+
+/* Claude: ivory paper, near-black ink and one piece of clay-colored paper; dark mode is the
+   app's warm charcoal. Colors are Anthropic's own. --sk-* colors are read by skins/claude.js. */
+:root[data-skin="claude"] {
+  --background: #faf9f5;
+  --text: #141413;
+  --muted: #6b6a64;
+  --border: #e8e6dc;
+  --focus: #d97757;
+  --surface: #ffffff;
+  --surface-hover: #fdfcfa;
+  --surface-border: #d1cfc5;
+  --menu: #ffffff;
+  --bar: #faf9f5eb;
+  --hover: #1414130f;
+  --shadow: 0 1px 2px #1414130a, 0 8px 28px #1414130f;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --sk-paper: #d97757;
+  --sk-pencil: #f0eee6;
+  --sk-ink: #141413;
+  --sk-spark: #d97757;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="claude"] {
+    --background: #262624;
+    --text: #faf9f5;
+    --muted: #b0aea5;
+    --border: #45443f;
+    --focus: #d97757;
+    --surface: #30302e;
+    --surface-hover: #373734;
+    --surface-border: #faf9f526;
+    --menu: #30302e;
+    --bar: #262624eb;
+    --hover: #faf9f514;
+    --shadow: 0 1px 2px #0000001f, 0 10px 30px #00000033;
+    --sk-paper: #8a4936;
+    --sk-pencil: #3d3d3a;
+    --sk-ink: #f0eee6;
+    --sk-spark: #d97757;
+  }
+}
+/* The box is a solid sheet, so there is nothing behind it to blur. */
+:root[data-skin="claude"] :is(main, .ai-shortcuts a) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Site names a shade deeper, to read on plain white. */
+@media (prefers-color-scheme: light) {
+  :root[data-skin="claude"] {
+    & .xiaohongshu { color: #d42a43; }
+    & .bilibili { color: #c93b6d; }
+    & .google-blue { color: #1b6ae0; }
+    & .google-red { color: #d62d30; }
+    & .google-yellow { color: #966300; }
+    & .google-green { color: #00804a; }
+  }
+}
+
+/* 字 Type: today's date as a Swiss poster. Paper stock and black ink; the color of the
+   day is chosen in skin.js. Everything is flat and square like cut paper, no shadows. */
+:root[data-skin="type"] {
+  --background: #f3f0e8;
+  --text: #121212;
+  --muted: #5f5d58;
+  --border: #dedad0;
+  --focus: #1f3be0;
+  --surface: #fbfaf6;
+  --surface-hover: #ffffff;
+  --surface-border: #121212;
+  --menu: #fbfaf6;
+  --bar: #f3f0e8;
+  --hover: #12121212;
+  --shadow: none;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --bookmark-edge-shadow: 0 1px 0 #121212;
+  --sk-paper: #f3f0e8;
+  --sk-black: #121212;
+  --sk-yellow: #ffcf0d;
+  --sk-blue: #2443f0;
+  --sk-green: #00a060;
+  --sk-pink: #ffa3bd;
+}
+:root[data-skin="type"] main { border-radius: 0; }
+:root[data-skin="type"] #skin-button {
+  border-radius: 0; background: var(--menu); color: var(--text); opacity: 1;
+}
+/* On its own disc, or the warning is lost on a yellow day. */
+:root[data-skin="type"] #connection-warning { background: var(--menu); }
+/* One ink for the whole form. The sites' own colors are too pale on this paper. */
+:root[data-skin="type"] :is(.site-home, .site-home span) { color: var(--text); }
+/* The sheet is printed from top to bottom instead of fading in. */
+:root[data-skin="type"] .skin-canvas { animation: none; }
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="type"] {
+    --background: #101011;
+    --text: #f0ece2;
+    --muted: #a5a198;
+    --border: #343433;
+    --focus: #8fa0ff;
+    --surface: #181819;
+    --surface-hover: #212122;
+    --surface-border: #f0ece2;
+    --menu: #181819;
+    --bar: #101011;
+    --hover: #f0ece217;
+    --shadow: none;
+    --bookmark-edge-shadow: 0 1px 0 #f0ece233;
+    --sk-paper: #e6e1d5;
+    --sk-black: #101011;
+    --sk-yellow: #d3a200;
+    --sk-blue: #2a43d6;
+    --sk-green: #00794a;
+    --sk-pink: #c9627e;
+    --sk-yellow-dim: #302c22;
+    --sk-blue-dim: #1a2260;
+    --sk-green-dim: #0b3826;
+    --sk-pink-dim: #42222c;
+  }
+}
+
+/* A sheet of a topographic survey, one new invented place each day: brown, blue, green and
+   black inks on warm white paper. Dark mode is a night edition: the lines catch the moon with
+   height, and the houses are lit windows. --sk-* inks are read by skins/contour.js. */
+:root[data-skin="contour"] {
+  --background: #f8f4ea;
+  --text: #2d2b29;
+  --muted: #6b665e;
+  --border: #ddd5c4;
+  --focus: #2f7fa8;
+  --surface: #fdfbf5f2;
+  --surface-hover: #ffffff;
+  --surface-border: #4a443c52;
+  --menu: #fdfbf5;
+  --bar: #f8f4eaeb;
+  --hover: #8a5a3a17;
+  --shadow: 0 1px 0 #4a443c1f, 0 6px 20px #2d50641f;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --sk-paper: #f8f4ea;
+  --sk-ink: #2f2c2a;
+  --sk-soft: #6b665e;
+  --sk-line-low: #c08d61;
+  --sk-line-high: #94603c;
+  --sk-rock: #6f6a66;
+  --sk-water: #d3e6ec;
+  --sk-shore: #2b7ea9;
+  --sk-name: #1c6a91;
+  --sk-depth: #8cbfd4;
+  --sk-ice: #f3f8f8;
+  --sk-ice-line: #4d9cc2;
+  --sk-forest: #d8e2be;
+  --sk-forest-edge: #a3ba7c;
+  --sk-shade: #5a5878;
+  --sk-shade-ink: 0.62;
+  --sk-sun: #fff0b0;
+  --sk-sun-ink: 0.5;
+  --sk-house: #2f2c2a;
+  --sk-walker: #d8402a;
+}
+:root[data-skin="contour"] #skin-button { color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="contour"] {
+    --background: #131a2a;
+    --text: #e9e6da;
+    --muted: #a3a9b8;
+    --border: #313c55;
+    --focus: #e9b765;
+    --surface: #182136f2;
+    --surface-hover: #202b44;
+    --surface-border: #b9c8e63d;
+    --menu: #19233a;
+    --bar: #131a2aeb;
+    --hover: #e9b7651a;
+    --shadow: 0 8px 24px #04081040;
+    --sk-paper: #131a2a;
+    --sk-ink: #d9d8cf;
+    --sk-soft: #98a0b2;
+    --sk-line-low: #35435f;
+    --sk-line-high: #d3c8a6;
+    --sk-rock: #8d93a3;
+    --sk-water: #0b111e;
+    --sk-shore: #4d7ba6;
+    --sk-name: #8dbde2;
+    --sk-depth: #22395a;
+    --sk-ice: #2d3e5c;
+    --sk-ice-line: #9cc6e4;
+    --sk-forest: #14272c;
+    --sk-forest-edge: #26443f;
+    --sk-shade: #04070f;
+    --sk-shade-ink: 0.8;
+    --sk-sun: #7f98cc;
+    --sk-sun-ink: 0.42;
+    --sk-house: #ffc56e;
+    --sk-walker: #ffb14a;
+  }
+}
+
+/* Rain on a window: a street seen out of focus through a misted pane that somebody has just
+   wiped with a hand. An overcast afternoon, and the same street at night in dark mode.
+   --sk-* colors are read by skins/rain.js. */
+:root[data-skin="rain"] {
+  --background: #b9c3c4;
+  --text: #1f2b2f;
+  --muted: #536165;
+  --border: #7f929633;
+  --focus: #b23a34;
+  --surface: #edf1f0d4;
+  --surface-hover: #f7f9f8e8;
+  --surface-border: #ffffff9c;
+  --menu: #eef2f1;
+  --bar: #dfe5e4d6;
+  --hover: #3c565c17;
+  --shadow: 0 12px 34px #24363b2e, inset 0 1px 0 #ffffffa6;
+  --glow-blue: transparent;
+  --glow-pearl: transparent;
+  --glow-corner: transparent;
+  --sk-night: 0;
+  --sk-sky: #dfe5e4;
+  --sk-sky-low: #eae7dd;
+  --sk-wall: #6f7a7a;
+  --sk-wall-left: #59676a;
+  --sk-haze: #cdd5d3;
+  --sk-road: #6c7778;
+  --sk-walk: #7f8886;
+  --sk-shop: #f0d3a0;
+  --sk-shop-cool: #cfe0dc;
+  --sk-lamp: #ffd9a0;
+  --sk-head: #fff3dc;
+  --sk-tail: #e8483a;
+  --sk-signal: #6fc3a4;
+  --sk-umbrella: #c3231f;
+  --sk-umbrella-light: #e8493b;
+  --sk-coat: #232c33;
+  --sk-mist: #d9dfdd;
+}
+/* The corner button sits on the picture, so it gets a piece of the same frosted glass. */
+:root[data-skin="rain"] #skin-button { background: var(--surface); color: var(--text); }
+:root[data-skin="rain"] #skin-button:hover { background: var(--surface-hover); }
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="rain"] {
+    --background: #0c1416;
+    --text: #ece7dc;
+    --muted: #a9b0aa;
+    --border: #d8e4dc1f;
+    --focus: #e8a35a;
+    --surface: #101a1dc9;
+    --surface-hover: #1a272ade;
+    --surface-border: #e6eee61f;
+    --menu: #152023;
+    --bar: #0e1719d1;
+    --hover: #f0d9b014;
+    --shadow: 0 14px 40px #00000059, inset 0 1px 0 #ffffff12;
+    --sk-night: 1;
+    --sk-sky: #16282d;
+    --sk-sky-low: #3a4a48;
+    --sk-wall: #1c2422;
+    --sk-wall-left: #14201f;
+    --sk-haze: #2f4240;
+    --sk-road: #10191b;
+    --sk-walk: #1b2220;
+    --sk-shop: #ffae55;
+    --sk-shop-cool: #a9d3c0;
+    --sk-lamp: #ffa54a;
+    --sk-head: #ffe9c4;
+    --sk-tail: #ff2f1c;
+    --sk-signal: #48d6a6;
+    --sk-umbrella: #a3120f;
+    --sk-umbrella-light: #f0402a;
+    --sk-coat: #0a0d0e;
+    --sk-mist: #5d6c68;
+  }
+}
+
 /* Animation layer shared by all skins. */
 .skin-canvas {
   position: fixed; inset: 0; z-index: -1;
@@ -1365,7 +1917,7 @@
   box-shadow: 0 10px 28px #0000001f;
   font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
 }
-.skin-panel-title { padding: 6px 10px 4px; color: var(--muted); font-size: 12px; }
+.skin-option > :first-child { flex: none; }
 .skin-option {
   display: flex; align-items: center; gap: 10px;
   width: 100%; height: 34px; padding: 0 10px;
@@ -1373,15 +1925,12 @@
   color: inherit; font: inherit; text-align: left; cursor: default;
 }
 .skin-option:hover { background: var(--bookmark-hover); }
-.skin-swatch {
-  flex: 0 0 18px; height: 18px; border-radius: 5px;
-  background: linear-gradient(140deg, var(--a) 57%, var(--b) 58%);
-  box-shadow: inset 0 0 0 1px #0000001a;
-}
-.skin-check { margin-left: auto; color: var(--focus); visibility: hidden; }
+.skin-check { color: var(--focus); visibility: hidden; }
 .skin-option[aria-checked="true"] .skin-check { visibility: visible; }
-.skin-today { margin-left: auto; color: var(--muted); font-size: 12px; }
-.skin-divider { height: 1px; margin: 5px 6px; background: var(--border); }
+.skin-today {
+  flex: 1; overflow: hidden; color: var(--muted); font-size: 12px;
+  text-align: right; text-overflow: ellipsis; white-space: nowrap;
+}
 @media (prefers-reduced-motion: reduce) {
   #skin-button { transition: none; }
 }
