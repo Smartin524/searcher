@@ -26,6 +26,13 @@
   transition: background-color 80ms linear;
 }
 .bookmark-item img { flex: 0 0 16px; }
+/* Plain black or white icons take the text color: the image itself is moved out of its
+   box, and its shape masks the background. */
+.bookmark-glyph {
+  object-fit: none; object-position: 99px;
+  background: currentColor;
+  mask: var(--glyph) center / contain no-repeat;
+}
 .bookmark-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bookmark-item:hover, #bookmark-more:hover { background: var(--bookmark-hover); }
 .bookmark-item[aria-expanded="true"], #bookmark-more[aria-expanded="true"] { background: var(--bookmark-pressed); }

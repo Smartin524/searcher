@@ -171,6 +171,27 @@
       anchor.setAttribute('aria-expanded', 'false');
     }
   }
+  // True for a plain black or white glyph on a transparent ground, such as ChatGPT's. Sites
+  // serve those for the browser's own theme, so they can vanish against the bar.
+  function isPlainGlyph(img) {
+    const canvas = document.createElement('canvas');
+    const size = canvas.width = canvas.height = 32;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(img, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    let solid = 0;
+    let clear = 0;
+    let low = 255;
+    let high = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 32) clear++;
+      if (data[i + 3] < 200) continue; // Soft edges have unreliable colors.
+      solid++;
+      low = Math.min(low, data[i], data[i + 1], data[i + 2]);
+      high = Math.max(high, data[i], data[i + 1], data[i + 2]);
+    }
+    return solid > 0 && clear > size * size * 0.2 && (high < 60 || low > 200);
+  }
   function icon(node) {
     const img = document.createElement('img');
     img.alt = '';
@@ -182,6 +203,11 @@
       url.searchParams.set('pageUrl', node.url);
       url.searchParams.set('size', '16');
       img.src = url.href;
+      img.addEventListener('load', () => {
+        if (!img.src.includes('/_favicon/') || !isPlainGlyph(img)) return;
+        img.style.setProperty('--glyph', `url("${img.src}")`);
+        img.classList.add('bookmark-glyph');
+      }, { once: true });
       img.addEventListener('error', () => { img.src = 'bookmark-page.svg'; }, { once: true });
     }
     return img;
